@@ -16,6 +16,7 @@ import { redis } from "./config/redis";
 import healthRoutes from "./modules/health/health.routes";
 import userRoutes from "./modules/users/users.routes";
 import authRoutes from "./modules/auth/auth.routes";
+import financeRoutes from "./modules/finance/finance.routes";
 
 /**
  * buildApp() crea y configura la app SIN ponerla a escuchar en un puerto.
@@ -84,6 +85,7 @@ export function buildApp() {
   app.register(healthRoutes, { prefix });
   app.register(userRoutes, { prefix });
   app.register(authRoutes, { prefix });
+  app.register(financeRoutes, {prefix});
 
  
 
