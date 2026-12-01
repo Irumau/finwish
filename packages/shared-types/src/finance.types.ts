@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-export const TYPES = ["INCOME", "EXPENSE"] as const;
+export const RECORD_TYPES = ["INCOME", "EXPENSE"] as const;
 export const BUCKET_TYPES = ["FIXED", "VARIABLE", "SAVING"] as const;
 
-export const recordIdParamSchema = z.object({ id: z.uuid() });
+export const idParamSchema = z.object({ id: z.uuid() });
 
 const typeField = z
   .string()
@@ -11,7 +11,7 @@ const typeField = z
   .toUpperCase()
 
   .pipe(
-    z.enum(TYPES, {
+    z.enum(RECORD_TYPES, {
       error: "Tipo no soportado",
     }),
   );
@@ -24,7 +24,7 @@ const bucketTypeField = z
   .toUpperCase()
   .pipe(
     z.enum(BUCKET_TYPES, {
-      error: "Tipo no soportado",
+      error: "Bucket no soportado",
     }),
   );
 
@@ -35,7 +35,6 @@ const description = z.string().trim().max(500);
 const transactionDate = z.iso.datetime({ offset: true });
 const fromField = z.iso.date().optional();
 const toField = z.iso.date().optional();
-
 
 const isValidRange = (d: { from?: string; to?: string }) =>
   !d.from || !d.to || d.from <= d.to;
@@ -77,13 +76,55 @@ export const listRecordsQuerySchema = z
   })
   .refine(isValidRange, invalidRange);
 
-export const summaryQuerySchema = z.object({
-  from: fromField,
-  to: toField,
-}).refine(isValidRange, invalidRange);
+export const summaryQuerySchema = z
+  .object({
+    from: fromField,
+    to: toField,
+  })
+  .refine(isValidRange, invalidRange);
 
+const isSoftLimitField = z.boolean();
+const rolloverUnusedField = z.boolean();
+
+const budgetBaseSchema = z.object({
+  category,
+  limitAmount: amount,
+  periodStart: z.iso.date(),
+  periodEnd: z.iso.date(),
+  isSoftLimit: z.boolean(),
+  rolloverUnused: z.boolean(),
+});
+const isValidPeriod = (d: { periodStart?: string; periodEnd?: string }) =>
+  !d.periodStart || !d.periodEnd || d.periodStart <= d.periodEnd;
+
+const invalidPeriod = {
+  message: "'periodStart' no puede ser posterior a 'periodEnd'",
+  path: ["periodEnd"],
+};
+
+export const createBudgetSchema = budgetBaseSchema
+  .extend({
+    isSoftLimit: z.boolean().default(true),
+    rolloverUnused: z.boolean().default(false),
+  })
+  .refine(isValidPeriod, invalidPeriod);
+
+export const updateBudgetSchema = budgetBaseSchema
+  .partial()
+  .refine((d) => Object.keys(d).length > 0, {
+    error: "Debes enviar al menos un campo para actualizar",
+  })
+  .refine(isValidPeriod, invalidPeriod);
+
+export const listBudgetsQuerySchema = z.object({
+  date: z.iso.date().optional(),
+  scope: z.enum(["active", "all"]).default("active"),
+});
 
 export type CreateRecordInput = z.infer<typeof createRecordSchema>;
 export type UpdateRecordInput = z.infer<typeof updateRecordSchema>;
 export type ListRecordsQuery = z.infer<typeof listRecordsQuerySchema>;
 export type SummaryQuery = z.infer<typeof summaryQuerySchema>;
+export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;
+export type UpdateBudgetInput = z.infer<typeof updateBudgetSchema>;
+export type ListBudgetsQuery = z.infer<typeof listBudgetsQuerySchema>;

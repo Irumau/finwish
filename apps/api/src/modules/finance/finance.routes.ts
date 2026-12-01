@@ -6,9 +6,8 @@ import { authenticate } from "../auth/authenticate";
 
 import {
   createRecordSchema,
-  UpdateRecordInput,
   listRecordsQuerySchema,
-  recordIdParamSchema,
+  idParamSchema,
   updateRecordSchema,
   summaryQuerySchema,
 } from "@finwish/shared-types";
@@ -72,7 +71,7 @@ export default async function financeRoutes(app: FastifyInstance) {
       preHandler: authenticate,
     },
     async (request, reply) => {
-      const result = recordIdParamSchema.safeParse(request.params);
+      const result = idParamSchema.safeParse(request.params);
       if (!result.success) {
         return reply
           .code(400)
@@ -166,7 +165,7 @@ export default async function financeRoutes(app: FastifyInstance) {
         return reply.code(400).send({ details: result.error.issues });
       }
 
-      const idResult = recordIdParamSchema.safeParse(request.params);
+      const idResult = idParamSchema.safeParse(request.params);
 
       if (!idResult.success) {
         return reply.code(400).send({ details: idResult.error.issues });
@@ -213,7 +212,7 @@ export default async function financeRoutes(app: FastifyInstance) {
       preHandler: authenticate,
     },
     async (request, reply) => {
-      const result = recordIdParamSchema.safeParse(request.params);
+      const result = idParamSchema.safeParse(request.params);
 
       if (!result.success) {
         return reply.code(400).send({ details: result.error.issues });
