@@ -33,6 +33,17 @@ const category = z.string().trim().min(1).max(50).toLowerCase();
 const description = z.string().trim().max(500);
 
 const transactionDate = z.iso.datetime({ offset: true });
+const fromField = z.iso.date().optional();
+const toField = z.iso.date().optional();
+
+
+const isValidRange = (d: { from?: string; to?: string }) =>
+  !d.from || !d.to || d.from <= d.to;
+
+const invalidRange = {
+  message: "'from' no puede ser posterior a 'to'",
+  path: ["to"],
+};
 
 const recordBaseSchema = z.object({
   type: typeField,
@@ -57,18 +68,22 @@ export const updateRecordSchema = recordBaseSchema
 
 export const listRecordsQuerySchema = z
   .object({
-    from: z.iso.date().optional(),
-    to: z.iso.date().optional(),
+    from: fromField,
+    to: toField,
     type: typeField.optional(),
     category: category.optional(),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     offset: z.coerce.number().int().min(0).default(0),
   })
-  .refine((d) => !d.from || !d.to || d.from <= d.to, {
-    message: "'from' no puede ser posterior a 'to'",
-    path: ["to"],
-  });
+  .refine(isValidRange, invalidRange);
+
+export const summaryQuerySchema = z.object({
+  from: fromField,
+  to: toField,
+}).refine(isValidRange, invalidRange);
+
 
 export type CreateRecordInput = z.infer<typeof createRecordSchema>;
 export type UpdateRecordInput = z.infer<typeof updateRecordSchema>;
 export type ListRecordsQuery = z.infer<typeof listRecordsQuerySchema>;
+export type SummaryQuery = z.infer<typeof summaryQuerySchema>;

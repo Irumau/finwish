@@ -10,8 +10,11 @@ import {
   listRecordsQuerySchema,
   recordIdParamSchema,
   updateRecordSchema,
+  summaryQuerySchema,
 } from "@finwish/shared-types";
-import { and, count, desc, eq, gte, lt, lte } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, lte, sum } from "drizzle-orm";
+import { currentMonthRange, dayRange } from "../../lib/dates";
+import { fromCents, toCents } from "../../lib/money";
 
 export default async function financeRoutes(app: FastifyInstance) {
   app.post(
@@ -123,10 +126,10 @@ export default async function financeRoutes(app: FastifyInstance) {
         type ? eq(financialRecords.type, type) : undefined,
         category ? eq(financialRecords.category, category) : undefined,
         from
-          ? gte(financialRecords.transactionDate, new Date(`${from}T00:00:00Z`))
+          ? gte(financialRecords.transactionDate, dayRange(from).start)
           : undefined,
-        toExclusive
-          ? lt(financialRecords.transactionDate, toExclusive)
+        to
+          ? lt(financialRecords.transactionDate, dayRange(to).endExclusive)
           : undefined, // usar zona horaria de usuario
       );
 
@@ -190,51 +193,138 @@ export default async function financeRoutes(app: FastifyInstance) {
             eq(financialRecords.id, recordId),
             eq(financialRecords.userId, userId),
           ),
-        ).returning();
+        )
+        .returning();
 
-        if(!updates){
-          return reply.code(400).send({ message: "Registro no encontrado" })
-        }
+      if (!updates) {
+        return reply.code(400).send({ message: "Registro no encontrado" });
+      }
 
-        return reply.code(200).send({
-          message: "Cambios realizados correctamente",
-          record: updates,
-        })
+      return reply.code(200).send({
+        message: "Cambios realizados correctamente",
+        record: updates,
+      });
     },
   );
 
+  app.delete(
+    "/finance/records/:id",
+    {
+      preHandler: authenticate,
+    },
+    async (request, reply) => {
+      const result = recordIdParamSchema.safeParse(request.params);
 
+      if (!result.success) {
+        return reply.code(400).send({ details: result.error.issues });
+      }
 
-  app.delete("/finance/records/:id",{
-    preHandler: authenticate
-  }, async (request, reply)=> {
-    const result = recordIdParamSchema.safeParse(request.params);
+      const recordId = result.data.id;
 
+      const userId = request.user.sub;
 
-    if(!result.success){
-      return reply.code(400).send({ details: result.error.issues });
-    }
+      const deleted = await db
+        .delete(financialRecords)
+        .where(
+          and(
+            eq(financialRecords.id, recordId),
+            eq(financialRecords.userId, userId),
+          ),
+        )
+        .returning({ id: financialRecords.id });
 
-    const recordId = result.data.id;
+      if (deleted.length === 0) {
+        return reply.code(404).send({ message: "Registro no encontrado" });
+      }
 
-    if(!recordId){
-      return reply.code(404).send({
-        message: "Registro no encontrado"
-      })
-    }
+      return reply.code(204).send();
+    },
+  );
 
-    const userId = request.user.sub;
+  app.get(
+    "/finance/summary",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const result = summaryQuerySchema.safeParse(request.query);
 
+      if (!result.success) {
+        return reply.code(400).send({ details: result.error.issues });
+      }
 
-    const deleted = await db.delete(financialRecords).where(and(
-      eq(financialRecords.id, recordId),
-      eq(financialRecords.userId, userId),
-    )).returning({ id: financialRecords.id});
+      const { from: defaultFrom, to: defaultTo } = currentMonthRange();
+      const from = result.data.from ?? defaultFrom;
+      const to = result.data.to ?? defaultTo;
 
-   if (deleted.length === 0) {
-      return reply.code(404).send({ message: "Registro no encontrado" });
-    }
+      if (from > to) {
+        return reply
+          .code(400)
+          .send({ message: "'from' no puede ser posterior a 'to'" });
+      }
 
-    return reply.code(204).send();
-  })
+      const userId = request.user.sub;
+
+      const [user] = await db
+        .select({ currencyCode: users.currencyCode })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (!user) {
+        return reply.code(404).send({ message: "Usuario no encontrado" });
+      }
+
+      const rows = await db
+        .select({
+          type: financialRecords.type,
+          bucketType: financialRecords.bucketType,
+          total: sum(financialRecords.amount),
+        })
+        .from(financialRecords)
+        .where(
+          and(
+            eq(financialRecords.userId, userId),
+            gte(financialRecords.transactionDate, dayRange(from).start),
+            lt(financialRecords.transactionDate, dayRange(to).endExclusive),
+          ),
+        )
+        .groupBy(financialRecords.type, financialRecords.bucketType);
+
+    
+
+      let income = 0;
+      let fixed = 0;
+      let variable = 0;
+      let saving = 0;
+
+      for (const row of rows) {
+        const cents = toCents(row.total);
+
+        switch (row.type) {
+          case "INCOME":
+            income += cents;
+            break;
+          case "EXPENSE":
+            switch (row.bucketType) {
+              case "FIXED":
+                fixed += cents;
+                break;
+              case "VARIABLE":
+                variable += cents;
+                break;
+              case "SAVING":
+                saving += cents;
+                break;
+            }
+            break;
+        }
+      }
+      const available = income - (fixed + variable + saving);
+      return reply.send({
+        period: { from, to },
+        currency: user.currencyCode,
+        income: fromCents(income),
+        expenses: { fixed: fromCents(fixed), variable: fromCents(variable) },
+        saving: fromCents(saving),
+        available: fromCents(available),
+      });
+    },
+  );
 }
