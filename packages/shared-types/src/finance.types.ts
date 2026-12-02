@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { amountField } from "./common.types";
 
 export const RECORD_TYPES = ["INCOME", "EXPENSE"] as const;
 export const BUCKET_TYPES = ["FIXED", "VARIABLE", "SAVING"] as const;
 
-export const idParamSchema = z.object({ id: z.uuid() });
+
 
 const typeField = z
   .string()
@@ -16,7 +17,7 @@ const typeField = z
     }),
   );
 
-const amount = z.number().positive().max(9999999999.99).multipleOf(0.01);
+
 
 const bucketTypeField = z
   .string()
@@ -46,7 +47,7 @@ const invalidRange = {
 
 const recordBaseSchema = z.object({
   type: typeField,
-  amount: amount,
+  amount: amountField,
   category: category,
   bucketType: bucketTypeField,
   description: description,
@@ -88,7 +89,7 @@ const rolloverUnusedField = z.boolean();
 
 const budgetBaseSchema = z.object({
   category,
-  limitAmount: amount,
+  limitAmount: amountField,
   periodStart: z.iso.date(),
   periodEnd: z.iso.date(),
   isSoftLimit: z.boolean(),
@@ -104,8 +105,8 @@ const invalidPeriod = {
 
 export const createBudgetSchema = budgetBaseSchema
   .extend({
-    isSoftLimit: z.boolean().default(true),
-    rolloverUnused: z.boolean().default(false),
+    isSoftLimit: isSoftLimitField.default(true),
+    rolloverUnused: rolloverUnusedField.default(false),
   })
   .refine(isValidPeriod, invalidPeriod);
 
