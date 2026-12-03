@@ -4,19 +4,42 @@ import {
   users,
   savingsGoals,
   wishlistContributions,
+  WishlistContribution,
+  financialRecords,
 } from "@finwish/database";
-import { and, eq, sum } from "drizzle-orm";
+import { and, desc, eq, sum } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import {
+  createContributionSchema,
+  contributionParamsSchema,
   createSavingsGoalSchema,
   idParamSchema,
+  listContributionsQuerySchema,
+  updateContributionSchema,
   updateSavingsGoalSchema,
 } from "@finwish/shared-types";
 import { toCents } from "../../lib/money";
 import {
+  toPublicContribution,
   toPublicSavingsGoal,
   toSavingsGoalWithProgress,
 } from "./wishlist.mapper";
+import { off } from "node:cluster";
+import { request } from "node:http";
+
+//utils --- to-do mover a un archivo aparte mas adelante
+async function getSavedCents(goalId: string, userId: string) {
+  const [row] = await db
+    .select({ total: sum(wishlistContributions.amount) })
+    .from(wishlistContributions)
+    .where(
+      and(
+        eq(wishlistContributions.savingsGoalId, goalId),
+        eq(wishlistContributions.userId, userId),
+      ),
+    );
+  return toCents(row?.total ?? null);
+}
 
 export default async function savingGoalsRoutes(app: FastifyInstance) {
   app.get(
@@ -159,8 +182,266 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
           .send({ message: "Meta de ahorro no encontrada" });
       }
 
+      return reply.code(204).send();
+    },
+  );
 
-    return reply.code(204).send();
+  app.get(
+    "/wishlist/saving-goals/:id/contributions",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const resultQuery = listContributionsQuerySchema.safeParse(request.query);
+
+      if (!resultQuery.success) {
+        return reply.code(400).send({ details: resultQuery.error.issues });
+      }
+
+      const { limit, offset } = resultQuery.data;
+
+      const resultIdMeta = idParamSchema.safeParse(request.params);
+      if (!resultIdMeta.success) {
+        return reply.code(400).send({ details: resultIdMeta.error.issues });
+      }
+
+      const savingGoalsId = resultIdMeta.data.id;
+      const userId = request.user.sub;
+
+      const [goal] = await db
+        .select({ id: savingsGoals.id })
+        .from(savingsGoals)
+        .where(
+          and(
+            eq(savingsGoals.userId, userId),
+            eq(savingsGoals.id, savingGoalsId),
+          ),
+        );
+      if (!goal) {
+        return reply
+          .code(404)
+          .send({ message: "Meta de ahorro no encontrada" });
+      }
+
+      const contributions = await db
+        .select()
+        .from(wishlistContributions)
+        .where(
+          and(
+            eq(wishlistContributions.savingsGoalId, savingGoalsId),
+            eq(wishlistContributions.userId, userId),
+          ),
+        )
+        .orderBy(desc(wishlistContributions.contributionDate))
+        .limit(limit)
+        .offset(offset);
+
+      return reply.code(200).send({
+        contribution: contributions.map(toPublicContribution),
+        limit: limit,
+        offset: offset,
+      });
+    },
+  );
+
+  app.post(
+    "/wishlist/saving-goals/:id/contributions",
+    {
+      preHandler: authenticate,
+    },
+    async (request, reply) => {
+      const result = createContributionSchema.safeParse(request.body);
+
+      if (!result.success) {
+        return reply.code(400).send({ details: result.error.issues });
+      }
+      const resultIdMeta = idParamSchema.safeParse(request.params);
+      if (!resultIdMeta.success) {
+        return reply.code(400).send({ details: resultIdMeta.error.issues });
+      }
+
+      const savingGoalsId = resultIdMeta.data.id;
+      const userId = request.user.sub;
+
+      const { amount, ...rest } = result.data;
+
+      const [goal] = await db
+        .select()
+        .from(savingsGoals)
+        .where(
+          and(
+            eq(savingsGoals.userId, userId),
+            eq(savingsGoals.id, savingGoalsId),
+          ),
+        );
+      if (!goal) {
+        return reply
+          .code(404)
+          .send({ message: "Meta de ahorro no encontrada" });
+      }
+
+      if (goal.status !== "ACTIVE") {
+        return reply.code(409).send({ message: "La meta no está activa" });
+      }
+
+      if (rest.financialRecordId) {
+        const [record] = await db
+          .select({ id: financialRecords.id })
+          .from(financialRecords)
+          .where(
+            and(
+              eq(financialRecords.id, rest.financialRecordId),
+              eq(financialRecords.userId, userId),
+            ),
+          );
+        if (!record) {
+          return reply
+            .code(404)
+            .send({ message: "Registro financiero no encontrado" });
+        }
+      }
+
+      const [contribution] = await db
+        .insert(wishlistContributions)
+        .values({
+          savingsGoalId: goal.id,
+          userId,
+          amount: amount.toFixed(2),
+          financialRecordId: rest.financialRecordId,
+          notes: rest.notes,
+          contributionDate: rest.contributionDate
+            ? new Date(rest.contributionDate)
+            : undefined,
+        })
+        .returning();
+
+      if (!contribution) throw new Error("No se pudo registrar el aporte");
+
+      // 4. Progreso actualizado de la meta
+      const savedCents = await getSavedCents(goal.id, userId);
+
+      return reply.code(201).send({
+        message: "Aporte registrado exitosamente",
+        contribution: toPublicContribution(contribution),
+        goal: toSavingsGoalWithProgress(goal, savedCents),
+      });
+    },
+  );
+
+  app.patch(
+    "/wishlist/saving-goals/:id/contributions/:contributionId",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const resultParams = contributionParamsSchema.safeParse(request.params);
+      if (!resultParams.success) {
+        return reply.code(400).send({ details: resultParams.error.issues });
+      }
+
+      const result = updateContributionSchema.safeParse(request.body);
+      if (!result.success) {
+        return reply.code(400).send({ details: result.error.issues });
+      }
+
+      const { id: savingGoalId, contributionId } = resultParams.data;
+      const userId = request.user.sub;
+      const { amount, contributionDate, ...rest } = result.data;
+
+      // 1. La meta debe ser del usuario
+      const [goal] = await db
+        .select()
+        .from(savingsGoals)
+        .where(
+          and(
+            eq(savingsGoals.id, savingGoalId),
+            eq(savingsGoals.userId, userId),
+          ),
+        );
+      if (!goal) {
+        return reply
+          .code(404)
+          .send({ message: "Meta de ahorro no encontrada" });
+      }
+
+      // 2. Si vincula un registro financiero (no null), debe ser del usuario
+      if (rest.financialRecordId) {
+        const [record] = await db
+          .select({ id: financialRecords.id })
+          .from(financialRecords)
+          .where(
+            and(
+              eq(financialRecords.id, rest.financialRecordId),
+              eq(financialRecords.userId, userId),
+            ),
+          );
+        if (!record) {
+          return reply
+            .code(404)
+            .send({ message: "Registro financiero no encontrado" });
+        }
+      }
+
+      // 3. Actualizar (los tres filtros: aporte, meta y usuario)
+      const [contribution] = await db
+        .update(wishlistContributions)
+        .set({
+          ...rest, // notes, financialRecordId (null limpia el campo)
+          ...(amount !== undefined && { amount: amount.toFixed(2) }),
+          ...(contributionDate !== undefined && {
+            contributionDate: new Date(contributionDate),
+          }),
+        })
+        .where(
+          and(
+            eq(wishlistContributions.id, contributionId),
+            eq(wishlistContributions.savingsGoalId, savingGoalId),
+            eq(wishlistContributions.userId, userId),
+          ),
+        )
+        .returning();
+
+      if (!contribution) {
+        return reply.code(404).send({ message: "Aporte no encontrado" });
+      }
+
+      // 4. Progreso actualizado (el monto pudo cambiar)
+      const savedCents = await getSavedCents(goal.id, userId);
+
+      return reply.send({
+        contribution: toPublicContribution(contribution),
+        goal: toSavingsGoalWithProgress(goal, savedCents),
+      });
+    },
+  );
+
+  app.delete(
+    "/wishlist/saving-goals/:id/contributions/:contributionId",
+    {
+      preHandler: authenticate,
+    },
+    async (request, reply) => {
+      const resultParams = contributionParamsSchema.safeParse(request.params);
+      if (!resultParams.success) {
+        return reply.code(400).send({ details: resultParams.error.issues });
+      }
+      const { id: savingGoalId, contributionId } = resultParams.data;
+
+      const userId = request.user.sub;
+
+      const deleted = await db.delete(wishlistContributions)
+      .where(
+        and(
+          eq(wishlistContributions.id, contributionId),
+          eq(wishlistContributions.savingsGoalId, savingGoalId),
+          eq(wishlistContributions.userId, userId),
+        )
+      ).returning({id: wishlistContributions.id});
+
+
+      if(deleted.length === 0){
+              return reply
+          .code(404)
+          .send({ message: "Aporte no encontrada" });
+      }
+
+      return reply.code(204).send();
     },
   );
 }

@@ -1,4 +1,4 @@
-import type { SavingsGoal } from "@finwish/database";
+import type { SavingsGoal,WishlistContribution } from "@finwish/database";
 import { fromCents, toCents } from "../../lib/money";
 
 /** Meta de ahorro tal como la ve el cliente: sin userId. */
@@ -20,4 +20,9 @@ export function toSavingsGoalWithProgress(goal: SavingsGoal, savedCents: number)
     remaining: fromCents(Math.max(0, targetCents - savedCents)), // nunca negativo
     reached: savedCents >= targetCents,
   };
+}
+
+export function toPublicContribution(c: WishlistContribution) {
+  const { userId: _userId, ...rest } = c;
+  return rest;
 }
