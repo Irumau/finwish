@@ -1,6 +1,11 @@
 import type { FastifyInstance } from "fastify";
 
-import { db, financialRecords, users } from "@finwish/database";
+import {
+  db,
+  financialRecords,
+  users,
+  wishlistContributions,
+} from "@finwish/database";
 
 import { authenticate } from "../auth/authenticate";
 
@@ -11,7 +16,7 @@ import {
   updateRecordSchema,
   summaryQuerySchema,
 } from "@finwish/shared-types";
-import { and, count, desc, eq, gte, lt, lte, sum } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, lt, lte, sum } from "drizzle-orm";
 import { currentMonthRange, dayRange } from "../../lib/dates";
 import { fromCents, toCents } from "../../lib/money";
 
@@ -288,6 +293,24 @@ export default async function financeRoutes(app: FastifyInstance) {
 
     
 
+      // Aportes a metas SIN registro vinculado: los vinculados ya cuentan
+      // a través de su registro SAVING (así no se descuentan dos veces).
+      const [looseContributions] = await db
+        .select({ total: sum(wishlistContributions.amount) })
+        .from(wishlistContributions)
+        .where(
+          and(
+            eq(wishlistContributions.userId, userId),
+            isNull(wishlistContributions.financialRecordId),
+            gte(wishlistContributions.contributionDate, dayRange(from).start),
+            lt(
+              wishlistContributions.contributionDate,
+              dayRange(to).endExclusive,
+            ),
+          ),
+        );
+      const savingFromContributions = toCents(looseContributions?.total ?? null);
+
       let income = 0;
       let fixed = 0;
       let variable = 0;
@@ -315,13 +338,18 @@ export default async function financeRoutes(app: FastifyInstance) {
             break;
         }
       }
-      const available = income - (fixed + variable + saving);
+      const available =
+        income - (fixed + variable + saving + savingFromContributions);
       return reply.send({
         period: { from, to },
         currency: user.currencyCode,
         income: fromCents(income),
         expenses: { fixed: fromCents(fixed), variable: fromCents(variable) },
-        saving: fromCents(saving),
+        saving: {
+          fromRecords: fromCents(saving),
+          fromContributions: fromCents(savingFromContributions),
+          total: fromCents(saving + savingFromContributions),
+        },
         available: fromCents(available),
       });
     },

@@ -1,10 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import {
   db,
-  users,
+
   savingsGoals,
   wishlistContributions,
-  WishlistContribution,
   financialRecords,
 } from "@finwish/database";
 import { and, desc, eq, sum } from "drizzle-orm";
@@ -24,8 +23,6 @@ import {
   toPublicSavingsGoal,
   toSavingsGoalWithProgress,
 } from "./wishlist.mapper";
-import { off } from "node:cluster";
-import { request } from "node:http";
 
 //utils --- to-do mover a un archivo aparte mas adelante
 async function getSavedCents(goalId: string, userId: string) {
@@ -150,7 +147,11 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
           .send({ message: "Meta de ahorro no encontrada" });
       }
 
-      return reply.send({ goal: toPublicSavingsGoal(goal) });
+      const savedCents = await getSavedCents(goal.id, userId);
+
+      return reply.send({
+        goal: toSavingsGoalWithProgress(goal, savedCents),
+      });
     },
   );
 
@@ -187,7 +188,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
   );
 
   app.get(
-    "/wishlist/saving-goals/:id/contributions",
+    "/wishlist/savings-goals/:id/contributions",
     { preHandler: authenticate },
     async (request, reply) => {
       const resultQuery = listContributionsQuerySchema.safeParse(request.query);
@@ -235,7 +236,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
         .offset(offset);
 
       return reply.code(200).send({
-        contribution: contributions.map(toPublicContribution),
+        contributions: contributions.map(toPublicContribution),
         limit: limit,
         offset: offset,
       });
@@ -243,7 +244,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
   );
 
   app.post(
-    "/wishlist/saving-goals/:id/contributions",
+    "/wishlist/savings-goals/:id/contributions",
     {
       preHandler: authenticate,
     },
@@ -284,7 +285,10 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
 
       if (rest.financialRecordId) {
         const [record] = await db
-          .select({ id: financialRecords.id })
+          .select({
+              id: financialRecords.id,
+              bucketType: financialRecords.bucketType,
+            })
           .from(financialRecords)
           .where(
             and(
@@ -296,6 +300,11 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
           return reply
             .code(404)
             .send({ message: "Registro financiero no encontrado" });
+        }
+        if (record.bucketType !== "SAVING") {
+          return reply.code(400).send({
+            message: "El registro vinculado debe ser de tipo ahorro (SAVING)",
+          });
         }
       }
 
@@ -327,7 +336,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
   );
 
   app.patch(
-    "/wishlist/saving-goals/:id/contributions/:contributionId",
+    "/wishlist/savings-goals/:id/contributions/:contributionId",
     { preHandler: authenticate },
     async (request, reply) => {
       const resultParams = contributionParamsSchema.safeParse(request.params);
@@ -363,7 +372,10 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       // 2. Si vincula un registro financiero (no null), debe ser del usuario
       if (rest.financialRecordId) {
         const [record] = await db
-          .select({ id: financialRecords.id })
+          .select({
+              id: financialRecords.id,
+              bucketType: financialRecords.bucketType,
+            })
           .from(financialRecords)
           .where(
             and(
@@ -375,6 +387,11 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
           return reply
             .code(404)
             .send({ message: "Registro financiero no encontrado" });
+        }
+        if (record.bucketType !== "SAVING") {
+          return reply.code(400).send({
+            message: "El registro vinculado debe ser de tipo ahorro (SAVING)",
+          });
         }
       }
 
@@ -412,7 +429,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
   );
 
   app.delete(
-    "/wishlist/saving-goals/:id/contributions/:contributionId",
+    "/wishlist/savings-goals/:id/contributions/:contributionId",
     {
       preHandler: authenticate,
     },
@@ -438,7 +455,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       if(deleted.length === 0){
               return reply
           .code(404)
-          .send({ message: "Aporte no encontrada" });
+          .send({ message: "Aporte no encontrado" });
       }
 
       return reply.code(204).send();
