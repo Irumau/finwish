@@ -32,7 +32,6 @@ export default async function authRoutes(app: FastifyInstance) {
         return reply.code(400).send({ details: result.error.issues });
       }
 
-      
       try {
         const {
           email,
@@ -92,11 +91,9 @@ export default async function authRoutes(app: FastifyInstance) {
       const { email, password } = result.data;
 
       if (await isLoginBlocked(email)) {
-        return reply
-          .code(429)
-          .send({
-            message: "Demasiados intentos. Inténtalo de nuevo más tarde",
-          });
+        return reply.code(429).send({
+          message: "Demasiados intentos. Inténtalo de nuevo más tarde",
+        });
       }
 
       const [user] = await db

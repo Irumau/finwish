@@ -15,7 +15,7 @@ export const SUPPORTED_CURRENCIES = [
 ] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
-const currencyField = z
+export const currencyField = z
   .string()
   .trim()
   .toUpperCase() // acepta "usd" y lo normaliza a "USD" antes de validar

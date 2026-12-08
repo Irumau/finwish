@@ -1,0 +1,382 @@
+import type { FastifyInstance } from "fastify";
+import {
+  db,
+  users,
+  products,
+  savingsGoals,
+  wishlistContributions,
+  wishlistItems,
+} from "@finwish/database";
+import { and, desc, eq, ne, sum } from "drizzle-orm";
+import { authenticate } from "../auth/authenticate";
+import {
+  createWishlistItemSchema,
+  idParamSchema,
+  listWishlistItemsQuerySchema,
+  updateWishlistItemSchema,
+} from "@finwish/shared-types";
+import { normalizeUrl, hashUrl } from "../../lib/url";
+import { isUniqueViolation } from "../../lib/db-errors";
+import { toWishlistItemView } from "./wishlist.mapper";
+
+// ---------- utils (to-do: mover a un archivo aparte) ----------
+
+/** Ítem + producto + meta (si hay) + ahorro de la meta. Falta .where() y .groupBy(). */
+function itemsQuery() {
+  return db
+    .select({
+      item: wishlistItems,
+      product: products,
+      goal: savingsGoals,
+      saved: sum(wishlistContributions.amount),
+    })
+    .from(wishlistItems)
+    .innerJoin(products, eq(products.id, wishlistItems.productId))
+    .leftJoin(savingsGoals, eq(savingsGoals.id, wishlistItems.savingsGoalId))
+    .leftJoin(
+      wishlistContributions,
+      eq(wishlistContributions.savingsGoalId, savingsGoals.id),
+    );
+}
+
+async function findItemView(itemId: string, userId: string, currency: string) {
+  const [row] = await itemsQuery()
+    .where(and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)))
+    .groupBy(wishlistItems.id, products.id, savingsGoals.id);
+  return row ? toWishlistItemView(row, currency) : null;
+}
+
+async function getUserCurrency(userId: string) {
+  const [user] = await db
+    .select({ currencyCode: users.currencyCode })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user?.currencyCode ?? null;
+}
+
+/** La meta debe ser del usuario. Devuelve su id o null. */
+async function findOwnGoalId(goalId: string, userId: string) {
+  const [goal] = await db
+    .select({ id: savingsGoals.id })
+    .from(savingsGoals)
+    .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, userId)));
+  return goal?.id ?? null;
+}
+
+export default async function wishlistItemsRoutes(app: FastifyInstance) {
+  // ---------- POST: agregar un ítem ----------
+  app.post(
+    "/wishlist/items",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const result = createWishlistItemSchema.safeParse(request.body);
+      if (!result.success) {
+        return reply.code(400).send({ details: result.error.issues });
+      }
+
+      const userId = request.user.sub;
+      const {
+        url,
+        title,
+        price,
+        currency,
+        imageUrl,
+        storeName,
+        savingsGoalId,
+        desiredPrice,
+        priority,
+        targetDate,
+        notes,
+      } = result.data;
+
+      // 1. Normalizar la URL (puede lanzar si el protocolo no es http/https)
+      let normalizedUrl: string;
+      try {
+        normalizedUrl = normalizeUrl(url);
+      } catch {
+        return reply.code(400).send({ message: "URL no válida" });
+      }
+      const urlHash = hashUrl(normalizedUrl);
+
+      // 2. Moneda base del usuario
+      const userCurrency = await getUserCurrency(userId);
+      if (!userCurrency) {
+        return reply.code(404).send({ message: "Usuario no encontrado" });
+      }
+
+      // 3. Si viene meta: del usuario y no vinculada a otro ítem
+      if (savingsGoalId) {
+        if (!(await findOwnGoalId(savingsGoalId, userId))) {
+          return reply
+            .code(404)
+            .send({ message: "Meta de ahorro no encontrada" });
+        }
+        const [linked] = await db
+          .select({ id: wishlistItems.id })
+          .from(wishlistItems)
+          .where(eq(wishlistItems.savingsGoalId, savingsGoalId));
+        if (linked) {
+          return reply
+            .code(409)
+            .send({ message: "La meta ya está vinculada a otro ítem" });
+        }
+      }
+
+      // 4. Producto global: reutilizar si existe (se ignoran los datos del body)
+      let [product] = await db
+        .select()
+        .from(products)
+        .where(eq(products.urlHash, urlHash));
+
+      if (product) {
+        const [duplicate] = await db
+          .select({ id: wishlistItems.id })
+          .from(wishlistItems)
+          .where(
+            and(
+              eq(wishlistItems.userId, userId),
+              eq(wishlistItems.productId, product.id),
+            ),
+          );
+        if (duplicate) {
+          return reply
+            .code(409)
+            .send({ message: "Ya tienes este producto en tu wishlist" });
+        }
+      } else {
+        const [inserted] = await db
+          .insert(products)
+          .values({
+            url: normalizedUrl,
+            urlHash,
+            title,
+            imageUrl,
+            storeName,
+            currentPrice: price?.toFixed(2),
+            currency: currency ?? userCurrency,
+            scrapeStatus: "NEEDS_MANUAL_INPUT",
+          })
+          .onConflictDoNothing() // otra request pudo crearlo justo ahora
+          .returning();
+
+        product =
+          inserted ??
+          (
+            await db
+              .select()
+              .from(products)
+              .where(eq(products.urlHash, urlHash))
+          )[0];
+      }
+      if (!product) throw new Error("No se pudo obtener el producto");
+
+      // 5. Insertar el ítem
+      try {
+        const [item] = await db
+          .insert(wishlistItems)
+          .values({
+            userId,
+            productId: product.id,
+            savingsGoalId,
+            desiredPrice: desiredPrice?.toFixed(2),
+            priority,
+            targetDate,
+            notes,
+          })
+          .returning();
+        if (!item) throw new Error("No se pudo crear el ítem");
+
+        const view = await findItemView(item.id, userId, userCurrency);
+        return reply
+          .code(201)
+          .send({ message: "Ítem agregado a la wishlist", item: view });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          return reply
+            .code(409)
+            .send({ message: "La meta ya está vinculada a otro ítem" });
+        }
+        throw error;
+      }
+    },
+  );
+
+  // ---------- GET: listar ----------
+  app.get(
+    "/wishlist/items",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const result = listWishlistItemsQuerySchema.safeParse(request.query);
+      if (!result.success) {
+        return reply.code(400).send({ details: result.error.issues });
+      }
+
+      const userId = request.user.sub;
+      const { status, limit, offset } = result.data;
+
+      const userCurrency = await getUserCurrency(userId);
+      if (!userCurrency) {
+        return reply.code(404).send({ message: "Usuario no encontrado" });
+      }
+
+      const rows = await itemsQuery()
+        .where(
+          and(
+            eq(wishlistItems.userId, userId),
+            status ? eq(wishlistItems.status, status) : undefined,
+          ),
+        )
+        .groupBy(wishlistItems.id, products.id, savingsGoals.id)
+        .orderBy(desc(wishlistItems.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      return reply.send({
+        items: rows.map((row) => toWishlistItemView(row, userCurrency)),
+        limit,
+        offset,
+      });
+    },
+  );
+
+  // ---------- GET: detalle ----------
+  app.get(
+    "/wishlist/items/:id",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const params = idParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({ details: params.error.issues });
+      }
+
+      const userId = request.user.sub;
+      const userCurrency = await getUserCurrency(userId);
+      if (!userCurrency) {
+        return reply.code(404).send({ message: "Usuario no encontrado" });
+      }
+
+      const item = await findItemView(params.data.id, userId, userCurrency);
+      if (!item) {
+        return reply.code(404).send({ message: "Ítem no encontrado" });
+      }
+
+      return reply.send({ item });
+    },
+  );
+
+  // ---------- PATCH: editar ----------
+  app.patch(
+    "/wishlist/items/:id",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const params = idParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({ details: params.error.issues });
+      }
+      const body = updateWishlistItemSchema.safeParse(request.body);
+      if (!body.success) {
+        return reply.code(400).send({ details: body.error.issues });
+      }
+
+      const userId = request.user.sub;
+      const itemId = params.data.id;
+      const { desiredPrice, ...rest } = body.data;
+
+      const userCurrency = await getUserCurrency(userId);
+      if (!userCurrency) {
+        return reply.code(404).send({ message: "Usuario no encontrado" });
+      }
+
+      // 1. El ítem debe ser del usuario
+      const [existing] = await db
+        .select({ id: wishlistItems.id })
+        .from(wishlistItems)
+        .where(
+          and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)),
+        );
+      if (!existing) {
+        return reply.code(404).send({ message: "Ítem no encontrado" });
+      }
+
+      // 2. Si vincula una meta (no null): del usuario y libre
+      if (rest.savingsGoalId) {
+        if (!(await findOwnGoalId(rest.savingsGoalId, userId))) {
+          return reply
+            .code(404)
+            .send({ message: "Meta de ahorro no encontrada" });
+        }
+        const [linked] = await db
+          .select({ id: wishlistItems.id })
+          .from(wishlistItems)
+          .where(
+            and(
+              eq(wishlistItems.savingsGoalId, rest.savingsGoalId),
+              ne(wishlistItems.id, itemId),
+            ),
+          );
+        if (linked) {
+          return reply
+            .code(409)
+            .send({ message: "La meta ya está vinculada a otro ítem" });
+        }
+      }
+
+      // 3. Actualizar
+      try {
+        await db
+          .update(wishlistItems)
+          .set({
+            ...rest, // priority, status, targetDate, notes, savingsGoalId (null limpia)
+            ...(desiredPrice !== undefined && {
+              desiredPrice: desiredPrice === null ? null : desiredPrice.toFixed(2),
+            }),
+            updatedAt: new Date(),
+          })
+          .where(
+            and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)),
+          );
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          return reply
+            .code(409)
+            .send({ message: "La meta ya está vinculada a otro ítem" });
+        }
+        throw error;
+      }
+
+      const item = await findItemView(itemId, userId, userCurrency);
+      return reply.send({ item });
+    },
+  );
+
+  // ---------- DELETE ----------
+  app.delete(
+    "/wishlist/items/:id",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const params = idParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({ details: params.error.issues });
+      }
+
+      const userId = request.user.sub;
+
+      // Solo borra el ítem: el producto (global) y la meta de ahorro se conservan
+      const deleted = await db
+        .delete(wishlistItems)
+        .where(
+          and(
+            eq(wishlistItems.id, params.data.id),
+            eq(wishlistItems.userId, userId),
+          ),
+        )
+        .returning({ id: wishlistItems.id });
+
+      if (deleted.length === 0) {
+        return reply.code(404).send({ message: "Ítem no encontrado" });
+      }
+
+      return reply.code(204).send();
+    },
+  );
+}

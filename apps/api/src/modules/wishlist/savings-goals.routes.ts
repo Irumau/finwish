@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
   db,
-
   savingsGoals,
   wishlistContributions,
   financialRecords,
@@ -286,9 +285,9 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       if (rest.financialRecordId) {
         const [record] = await db
           .select({
-              id: financialRecords.id,
-              bucketType: financialRecords.bucketType,
-            })
+            id: financialRecords.id,
+            bucketType: financialRecords.bucketType,
+          })
           .from(financialRecords)
           .where(
             and(
@@ -373,9 +372,9 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       if (rest.financialRecordId) {
         const [record] = await db
           .select({
-              id: financialRecords.id,
-              bucketType: financialRecords.bucketType,
-            })
+            id: financialRecords.id,
+            bucketType: financialRecords.bucketType,
+          })
           .from(financialRecords)
           .where(
             and(
@@ -442,20 +441,19 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
 
       const userId = request.user.sub;
 
-      const deleted = await db.delete(wishlistContributions)
-      .where(
-        and(
-          eq(wishlistContributions.id, contributionId),
-          eq(wishlistContributions.savingsGoalId, savingGoalId),
-          eq(wishlistContributions.userId, userId),
+      const deleted = await db
+        .delete(wishlistContributions)
+        .where(
+          and(
+            eq(wishlistContributions.id, contributionId),
+            eq(wishlistContributions.savingsGoalId, savingGoalId),
+            eq(wishlistContributions.userId, userId),
+          ),
         )
-      ).returning({id: wishlistContributions.id});
+        .returning({ id: wishlistContributions.id });
 
-
-      if(deleted.length === 0){
-              return reply
-          .code(404)
-          .send({ message: "Aporte no encontrado" });
+      if (deleted.length === 0) {
+        return reply.code(404).send({ message: "Aporte no encontrado" });
       }
 
       return reply.code(204).send();

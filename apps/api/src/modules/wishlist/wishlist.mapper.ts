@@ -1,4 +1,4 @@
-import type { SavingsGoal,WishlistContribution } from "@finwish/database";
+import type { Product, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
 import { fromCents, toCents } from "../../lib/money";
 
 /** Meta de ahorro tal como la ve el cliente: sin userId. */
@@ -25,4 +25,55 @@ export function toSavingsGoalWithProgress(goal: SavingsGoal, savedCents: number)
 export function toPublicContribution(c: WishlistContribution) {
   const { userId: _userId, ...rest } = c;
   return rest;
+}
+
+export type TrafficLight = "GREEN" | "YELLOW" | "RED";
+
+/** Todo en centavos. Amarillo: ahorrado >= 70 % del precio (saved*10 >= price*7). */
+export function getTrafficLight(savedCents: number, priceCents: number): TrafficLight {
+  if (savedCents >= priceCents) return "GREEN";
+  if (savedCents * 10 >= priceCents * 7) return "YELLOW";
+  return "RED";
+}
+
+
+export function toPublicWishlistItem(item: WishlistItem) {
+  const { userId: _userId, ...rest } = item;
+  return rest;
+}
+
+export function toPublicProduct(p: Product) {
+  const { urlHash: _urlHash, ...rest } = p; // el hash es interno
+  return rest;
+}
+
+type WishlistItemRow = {
+  item: WishlistItem;
+  product: Product;
+  goal: SavingsGoal | null; // leftJoin: puede no haber meta vinculada
+  saved: string | null; // sum() de los aportes de la meta
+};
+
+/**
+ * Ítem tal como lo ve el cliente: ítem + producto + meta con progreso + semáforo.
+ * El semáforo solo se calcula si hay meta, el producto tiene precio y está en la
+ * moneda base del usuario (aún no hay conversión de moneda); si no, es null.
+ */
+export function toWishlistItemView(row: WishlistItemRow, userCurrency: string) {
+  const savedCents = toCents(row.saved);
+  const priceCents = row.product.currentPrice
+    ? toCents(row.product.currentPrice)
+    : null;
+
+  const trafficLight =
+    row.goal && priceCents !== null && priceCents > 0 && row.product.currency === userCurrency
+      ? getTrafficLight(savedCents, priceCents)
+      : null;
+
+  return {
+    ...toPublicWishlistItem(row.item),
+    product: toPublicProduct(row.product),
+    goal: row.goal ? toSavingsGoalWithProgress(row.goal, savedCents) : null,
+    trafficLight,
+  };
 }

@@ -19,6 +19,7 @@ import authRoutes from "./modules/auth/auth.routes";
 import financeRoutes from "./modules/finance/finance.routes";
 import budgetRoutes from "./modules/finance/budget.routes";
 import savingGoalsRoutes from "./modules/wishlist/savings-goals.routes";
+import wishlistItemsRoutes from "./modules/wishlist/wishlist-items.routes";
 
 /**
  * buildApp() crea y configura la app SIN ponerla a escuchar en un puerto.
@@ -90,6 +91,7 @@ export function buildApp() {
   app.register(financeRoutes, {prefix});
   app.register(budgetRoutes, {prefix});
   app.register(savingGoalsRoutes, {prefix});
+  app.register(wishlistItemsRoutes, { prefix });
 
 
   // Plugins base: deben registrarse ANTES que las rutas que los usan.

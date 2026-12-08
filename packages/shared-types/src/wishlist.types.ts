@@ -1,11 +1,21 @@
 import { z } from "zod";
 import { amountField } from "./common.types";
+import { currencyField } from "./auth.types";
 
 //mantener sincronizados con los valores de la base de datos (enum)
-export const SAVINGS_GOAL_STATUSES = ["ACTIVE", "COMPLETED", "ARCHIVED"] as const;
-
+export const SAVINGS_GOAL_STATUSES = [
+  "ACTIVE",
+  "COMPLETED",
+  "ARCHIVED",
+] as const;
+export const WISHLIST_PRIORITIES = ["LOW", "MEDIUM", "HIGH"] as const;
+//mantener sincronizados con WishlistStatus en packages/database/src/schema/wishlist.ts
+export const WISHLIST_STATUSES = ["SAVING", "PURCHASED", "ARCHIVED"] as const;
 const nameField = z.string().trim().min(1).max(120);
 const targetDateField = z.iso.date();
+
+const limitField = z.coerce.number().int().min(1).max(100).default(50);
+const offsetField=  z.coerce.number().int().min(0).default(0);
 
 const savingsGoalBaseSchema = z.object({
   name: nameField,
@@ -24,7 +34,6 @@ export const updateSavingsGoalSchema = savingsGoalBaseSchema
   .refine((d) => Object.keys(d).length > 0, {
     error: "Debes enviar al menos un campo para actualizar",
   });
-
 
 export const createContributionSchema = z.object({
   amount: amountField,
@@ -51,14 +60,51 @@ export const contributionParamsSchema = z.object({
 });
 
 export const listContributionsQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
+  limit: limitField,
+  offset: offsetField
 });
 
+export const createWishlistItemSchema = z.object({
+  url: z.url({ protocol: /^https?$/ }).max(2048),
+  title: z.string().trim().min(1).max(500),
+  price: amountField.optional(),
+  desiredPrice: amountField.optional(),
+  currency: currencyField.optional(),
+  imageUrl: z.url({ protocol: /^https?$/ }).max(2048).optional(),
+  storeName: z.string().trim().min(1).max(100).optional(),
+  priority: z.enum(WISHLIST_PRIORITIES).default("MEDIUM"),
+  targetDate: targetDateField.optional(),
+  notes: z.string().trim().max(1000).optional(),
+  savingsGoalId: z.uuid().optional(),
+});
 
+export const listWishlistItemsQuerySchema = z.object({
+  status: z.enum(WISHLIST_STATUSES).optional(),
+  limit: limitField,
+  offset: offsetField
+});
+
+// Del producto (url, título, precio) no se edita: es global y lo mantiene el worker.
+export const updateWishlistItemSchema = z
+  .object({
+    priority: z.enum(WISHLIST_PRIORITIES),
+    status: z.enum(WISHLIST_STATUSES),
+    desiredPrice: amountField.nullable(), // null = quitar el precio deseado
+    targetDate: targetDateField.nullable(),
+    notes: z.string().trim().max(1000).nullable(),
+    savingsGoalId: z.uuid().nullable(), // null = desvincular la meta
+  })
+  .partial()
+  .refine((d) => Object.keys(d).length > 0, {
+    error: "Debes enviar al menos un campo para actualizar",
+  });
 
 export type CreateSavingsGoalInput = z.infer<typeof createSavingsGoalSchema>;
 export type UpdateSavingsGoalInput = z.infer<typeof updateSavingsGoalSchema>;
 
 export type CreateContributionInput = z.infer<typeof createContributionSchema>;
 export type UpdateContributionInput = z.infer<typeof updateContributionSchema>;
+
+
+export type CreateWishlistItemSchema = z.infer<typeof createWishlistItemSchema>;
+export type UpdateWishlistItemInput = z.infer<typeof updateWishlistItemSchema>;
