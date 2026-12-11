@@ -1,5 +1,7 @@
 import type { Product, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
 import { fromCents, toCents } from "../../lib/money";
+import { convertCents } from "../currency/currency.service";
+import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
 /** Meta de ahorro tal como la ve el cliente: sin userId. */
 export function toPublicSavingsGoal(goal: SavingsGoal) {
@@ -56,24 +58,42 @@ type WishlistItemRow = {
 
 /**
  * Ítem tal como lo ve el cliente: ítem + producto + meta con progreso + semáforo.
- * El semáforo solo se calcula si hay meta, el producto tiene precio y está en la
- * moneda base del usuario (aún no hay conversión de moneda); si no, es null.
+ * El precio del producto se convierte a la moneda base del usuario con las tasas
+ * (`rates`). Si no hay tasas disponibles y la moneda difiere, el semáforo es null.
  */
-export function toWishlistItemView(row: WishlistItemRow, userCurrency: string) {
+export function toWishlistItemView(
+  row: WishlistItemRow,
+  userCurrency: string,
+  rates: RatesSnapshot | null,
+) {
   const savedCents = toCents(row.saved);
+  const productCurrency = row.product.currency ?? userCurrency;
   const priceCents = row.product.currentPrice
     ? toCents(row.product.currentPrice)
     : null;
 
+  // Precio del producto expresado en la moneda base del usuario
+  let priceInBaseCents: number | null = null;
+  if (priceCents !== null && priceCents > 0) {
+    priceInBaseCents =
+      productCurrency === userCurrency
+        ? priceCents
+        : rates
+          ? convertCents(priceCents, productCurrency, userCurrency, rates)
+          : null; // sin tasas disponibles: no se puede comparar
+  }
+
   const trafficLight =
-    row.goal && priceCents !== null && priceCents > 0 && row.product.currency === userCurrency
-      ? getTrafficLight(savedCents, priceCents)
+    row.goal && priceInBaseCents
+      ? getTrafficLight(savedCents, priceInBaseCents)
       : null;
 
   return {
     ...toPublicWishlistItem(row.item),
     product: toPublicProduct(row.product),
     goal: row.goal ? toSavingsGoalWithProgress(row.goal, savedCents) : null,
+    priceInBaseCurrency:
+      priceInBaseCents !== null ? fromCents(priceInBaseCents) : null,
     trafficLight,
   };
 }

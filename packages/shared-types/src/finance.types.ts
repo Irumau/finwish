@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { amountField } from "./common.types";
+import { currencyField } from "./auth.types";
 
 export const RECORD_TYPES = ["INCOME", "EXPENSE"] as const;
 export const BUCKET_TYPES = ["FIXED", "VARIABLE", "SAVING"] as const;
@@ -52,9 +53,11 @@ const recordBaseSchema = z.object({
   bucketType: bucketTypeField,
   description: description,
   transactionDate: transactionDate,
+  currency: currencyField, // moneda en la que se anotó el monto
 });
 
 export const createRecordSchema = recordBaseSchema.extend({
+  currency: currencyField.optional(), // si falta: la moneda base del usuario
   bucketType: bucketTypeField.default("VARIABLE"),
   description: description.optional(),
   transactionDate: transactionDate.default(() => new Date().toISOString()),

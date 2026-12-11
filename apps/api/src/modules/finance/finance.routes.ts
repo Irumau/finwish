@@ -19,6 +19,8 @@ import {
 import { and, count, desc, eq, gte, isNull, lt, lte, sum } from "drizzle-orm";
 import { currentMonthRange, dayRange } from "../../lib/dates";
 import { fromCents, toCents } from "../../lib/money";
+import { convertToBase } from "../currency/currency.service";
+import { toPublicRecord } from "./finance.mapper";
 
 export default async function financeRoutes(app: FastifyInstance) {
   app.post(
@@ -48,15 +50,36 @@ export default async function financeRoutes(app: FastifyInstance) {
         transactionDate,
         type,
         description,
+        currency,
       } = result.data;
+
+      // Moneda en la que se anotó el monto y su conversión a la moneda base
+      const originalCurrency = currency ?? user.currencyCode;
+      const originalCents = Math.round(amount * 100);
+      const conversion = await convertToBase(
+        originalCents,
+        originalCurrency,
+        user.currencyCode,
+      );
+      if (!conversion) {
+        return reply.code(503).send({
+          message: "No hay tasas de cambio disponibles para convertir",
+        });
+      }
+      if (conversion.baseCents <= 0) {
+        return reply
+          .code(400)
+          .send({ message: "El monto convertido es demasiado pequeño" });
+      }
 
       const [record] = await db
         .insert(financialRecords)
         .values({
           userId: userId,
-          amount: amount.toFixed(2),
-          originalAmount: amount.toFixed(2),
-          originalCurrency: user.currencyCode,
+          amount: fromCents(conversion.baseCents), // en moneda base
+          originalAmount: fromCents(originalCents),
+          originalCurrency,
+          exchangeRateUsed: conversion.rate.toFixed(6), // tasa congelada
           type: type,
           bucketType: bucketType,
           category: category,
@@ -66,7 +89,7 @@ export default async function financeRoutes(app: FastifyInstance) {
         .returning();
 
       if (!record) throw new Error("No se pudo crear el registro");
-      return reply.code(201).send({ record });
+      return reply.code(201).send({ record: toPublicRecord(record) });
     },
   );
 
@@ -101,7 +124,7 @@ export default async function financeRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: "Registro no encontrado" });
       }
 
-      return reply.code(200).send({ record });
+      return reply.code(200).send({ record: toPublicRecord(record) });
     },
   );
 
@@ -152,7 +175,7 @@ export default async function financeRoutes(app: FastifyInstance) {
       ]);
 
       return reply.send({
-        items,
+        items: items.map(toPublicRecord),
         total: totalRow?.total ?? 0,
         limit,
         offset,
@@ -178,16 +201,78 @@ export default async function financeRoutes(app: FastifyInstance) {
 
       const recordId = idResult.data.id;
       const userId = request.user.sub;
-      const { amount, transactionDate, ...rest } = result.data;
+      const { amount, currency, transactionDate, ...rest } = result.data;
 
+      // 1. El registro debe ser del usuario
+      const [existing] = await db
+        .select()
+        .from(financialRecords)
+        .where(
+          and(
+            eq(financialRecords.id, recordId),
+            eq(financialRecords.userId, userId),
+          ),
+        );
+      if (!existing) {
+        return reply.code(404).send({ message: "Registro no encontrado" });
+      }
+
+      // 2. Si cambia el monto o la moneda: se reconvierte y se congela la tasa de hoy.
+      //    Si solo cambian categoría, fecha, etc., el monto y la tasa congelados no se tocan.
+      let money:
+        | {
+            amount: string;
+            originalAmount: string;
+            originalCurrency: string;
+            exchangeRateUsed: string;
+          }
+        | undefined;
+
+      if (amount !== undefined || currency !== undefined) {
+        const [user] = await db
+          .select({ currencyCode: users.currencyCode })
+          .from(users)
+          .where(eq(users.id, userId));
+        if (!user) {
+          return reply.code(404).send({ message: "Usuario no encontrado" });
+        }
+
+        const originalCurrency = currency ?? existing.originalCurrency;
+        const originalCents =
+          amount !== undefined
+            ? Math.round(amount * 100)
+            : toCents(existing.originalAmount);
+
+        const conversion = await convertToBase(
+          originalCents,
+          originalCurrency,
+          user.currencyCode,
+        );
+        if (!conversion) {
+          return reply.code(503).send({
+            message: "No hay tasas de cambio disponibles para convertir",
+          });
+        }
+        if (conversion.baseCents <= 0) {
+          return reply
+            .code(400)
+            .send({ message: "El monto convertido es demasiado pequeño" });
+        }
+
+        money = {
+          amount: fromCents(conversion.baseCents),
+          originalAmount: fromCents(originalCents),
+          originalCurrency,
+          exchangeRateUsed: conversion.rate.toFixed(6),
+        };
+      }
+
+      // 3. Actualizar
       const [updates] = await db
         .update(financialRecords)
         .set({
           ...rest,
-          ...(amount !== undefined && {
-            amount: amount.toFixed(2),
-            originalAmount: amount.toFixed(2),
-          }),
+          ...money,
           ...(transactionDate !== undefined && {
             transactionDate: new Date(transactionDate),
           }),
@@ -201,12 +286,12 @@ export default async function financeRoutes(app: FastifyInstance) {
         .returning();
 
       if (!updates) {
-        return reply.code(400).send({ message: "Registro no encontrado" });
+        return reply.code(404).send({ message: "Registro no encontrado" });
       }
 
       return reply.code(200).send({
         message: "Cambios realizados correctamente",
-        record: updates,
+        record: toPublicRecord(updates),
       });
     },
   );

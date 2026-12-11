@@ -18,6 +18,8 @@ import {
 import { normalizeUrl, hashUrl } from "../../lib/url";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { toWishlistItemView } from "./wishlist.mapper";
+import { getRatesSafe } from "../currency/currency.service";
+import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
 // ---------- utils (to-do: mover a un archivo aparte) ----------
 
@@ -39,11 +41,16 @@ function itemsQuery() {
     );
 }
 
-async function findItemView(itemId: string, userId: string, currency: string) {
+async function findItemView(
+  itemId: string,
+  userId: string,
+  currency: string,
+  rates: RatesSnapshot | null,
+) {
   const [row] = await itemsQuery()
     .where(and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)))
     .groupBy(wishlistItems.id, products.id, savingsGoals.id);
-  return row ? toWishlistItemView(row, currency) : null;
+  return row ? toWishlistItemView(row, currency, rates) : null;
 }
 
 async function getUserCurrency(userId: string) {
@@ -186,7 +193,12 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
           .returning();
         if (!item) throw new Error("No se pudo crear el ítem");
 
-        const view = await findItemView(item.id, userId, userCurrency);
+        const view = await findItemView(
+          item.id,
+          userId,
+          userCurrency,
+          await getRatesSafe(),
+        );
         return reply
           .code(201)
           .send({ message: "Ítem agregado a la wishlist", item: view });
@@ -219,6 +231,8 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: "Usuario no encontrado" });
       }
 
+      const rates = await getRatesSafe(); // una sola consulta de tasas para todos los ítems
+
       const rows = await itemsQuery()
         .where(
           and(
@@ -232,7 +246,7 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
         .offset(offset);
 
       return reply.send({
-        items: rows.map((row) => toWishlistItemView(row, userCurrency)),
+        items: rows.map((row) => toWishlistItemView(row, userCurrency, rates)),
         limit,
         offset,
       });
@@ -255,7 +269,12 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
         return reply.code(404).send({ message: "Usuario no encontrado" });
       }
 
-      const item = await findItemView(params.data.id, userId, userCurrency);
+      const item = await findItemView(
+        params.data.id,
+        userId,
+        userCurrency,
+        await getRatesSafe(),
+      );
       if (!item) {
         return reply.code(404).send({ message: "Ítem no encontrado" });
       }
@@ -344,7 +363,12 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
         throw error;
       }
 
-      const item = await findItemView(itemId, userId, userCurrency);
+      const item = await findItemView(
+        itemId,
+        userId,
+        userCurrency,
+        await getRatesSafe(),
+      );
       return reply.send({ item });
     },
   );
