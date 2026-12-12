@@ -4,3 +4,4 @@ export * from './wishlist.types';
 export * from './events.types';
 export * from './common.types';
 export * from './currency.types';
+export * from './queues.types';
