@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { amountField } from "./common.types";
-import { currencyField } from "./auth.types";
 
 //mantener sincronizados con los valores de la base de datos (enum)
 export const SAVINGS_GOAL_STATUSES = [
@@ -64,14 +63,10 @@ export const listContributionsQuerySchema = z.object({
   offset: offsetField
 });
 
+// El usuario solo pega el enlace: título, imagen y precio los obtiene el scraper (TRD 2.5).
 export const createWishlistItemSchema = z.object({
   url: z.url({ protocol: /^https?$/ }).max(2048),
-  title: z.string().trim().min(1).max(500),
-  price: amountField.optional(),
   desiredPrice: amountField.optional(),
-  currency: currencyField.optional(),
-  imageUrl: z.url({ protocol: /^https?$/ }).max(2048).optional(),
-  storeName: z.string().trim().min(1).max(100).optional(),
   priority: z.enum(WISHLIST_PRIORITIES).default("MEDIUM"),
   targetDate: targetDateField.optional(),
   notes: z.string().trim().max(1000).optional(),
