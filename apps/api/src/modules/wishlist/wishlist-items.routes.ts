@@ -18,6 +18,7 @@ import {
 import { normalizeUrl, hashUrl } from "../../lib/url";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { toWishlistItemView } from "./wishlist.mapper";
+import { enqueueUrlScrape } from "../../queues/url-scrape.queue";
 import { getRatesSafe } from "../currency/currency.service";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
@@ -71,7 +72,9 @@ async function findOwnGoalId(goalId: string, userId: string) {
 }
 
 export default async function wishlistItemsRoutes(app: FastifyInstance) {
-  // ---------- POST: agregar un ítem ----------
+  // ---------- POST: agregar un ítem (solo con el enlace) ----------
+  // Responde 202 si el producto está pendiente de scraping (el worker completa título,
+  // imagen y precio en segundo plano) y 201 si el producto ya estaba resuelto.
   app.post(
     "/wishlist/items",
     { preHandler: authenticate },
@@ -82,19 +85,8 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
       }
 
       const userId = request.user.sub;
-      const {
-        url,
-        title,
-        price,
-        currency,
-        imageUrl,
-        storeName,
-        savingsGoalId,
-        desiredPrice,
-        priority,
-        targetDate,
-        notes,
-      } = result.data;
+      const { url, savingsGoalId, desiredPrice, priority, targetDate, notes } =
+        result.data;
 
       // 1. Normalizar la URL (puede lanzar si el protocolo no es http/https)
       let normalizedUrl: string;
@@ -129,7 +121,7 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
         }
       }
 
-      // 4. Producto global: reutilizar si existe (se ignoran los datos del body)
+      // 4. Producto global: reutilizar si existe; si no, crearlo PENDING (sin datos todavía)
       let [product] = await db
         .select()
         .from(products)
@@ -153,16 +145,7 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
       } else {
         const [inserted] = await db
           .insert(products)
-          .values({
-            url: normalizedUrl,
-            urlHash,
-            title,
-            imageUrl,
-            storeName,
-            currentPrice: price?.toFixed(2),
-            currency: currency ?? userCurrency,
-            scrapeStatus: "NEEDS_MANUAL_INPUT",
-          })
+          .values({ url: normalizedUrl, urlHash, currency: null }) // scrapeStatus: PENDING por defecto
           .onConflictDoNothing() // otra request pudo crearlo justo ahora
           .returning();
 
@@ -193,15 +176,30 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
           .returning();
         if (!item) throw new Error("No se pudo crear el ítem");
 
+        // 6. Si el producto sigue pendiente, encolar el scraping. Si Redis falla, el ítem
+        //    ya está creado: se registra el error y la respuesta sigue (un proceso
+        //    periódico reintentará los productos pendientes).
+        if (product.scrapeStatus === "PENDING") {
+          try {
+            await enqueueUrlScrape(product.id);
+          } catch (error) {
+            request.log.error({ err: error }, "No se pudo encolar el scraping");
+          }
+        }
+
         const view = await findItemView(
           item.id,
           userId,
           userCurrency,
           await getRatesSafe(),
         );
-        return reply
-          .code(201)
-          .send({ message: "Ítem agregado a la wishlist", item: view });
+        const pending = product.scrapeStatus === "PENDING";
+        return reply.code(pending ? 202 : 201).send({
+          message: pending
+            ? "Ítem agregado: estamos obteniendo los datos del producto"
+            : "Ítem agregado a la wishlist",
+          item: view,
+        });
       } catch (error) {
         if (isUniqueViolation(error)) {
           return reply
