@@ -5,6 +5,7 @@
  *
  * - Nivel 1 (HTTP) y Playwright corren siempre (Playwright salvo --no-playwright; es gratis).
  * - --unlocker usa Bright Data Web Unlocker: GASTA 1 crédito del cupo compartido.
+ * - --scraperapi usa ScraperAPI: GASTA créditos (Amazon = 5).
  * - --save guarda el HTML en apps/worker/debug-html/ (git-ignorado) para escribir extractores.
  * Nunca imprime la clave de Bright Data.
  */
@@ -15,6 +16,7 @@ import { fetchHtml } from "../lib/safe-fetch";
 import { looksBlocked } from "./blocked-page";
 import { parseProductPage } from "./site-extractors";
 import { PlaywrightScraper } from "./level2-playwright.scraper";
+import { ScraperApiScraper } from "./level2-scraperapi.scraper";
 import { BrightDataUnlockerScraper } from "./level2-unlocker.scraper";
 
 const args = process.argv.slice(2);
@@ -59,7 +61,7 @@ function save(label: string, html: string, text?: string) {
 
 async function main() {
   if (!url) {
-    console.error("Uso: scrape:debug <url> [--save] [--unlocker] [--no-playwright] [--raw]  (o define SCRAPE_URL)");
+    console.error("Uso: scrape:debug <url> [--save] [--unlocker] [--scraperapi] [--no-playwright] [--raw]  (o define SCRAPE_URL)");
     process.exitCode = 1;
     return;
   }
@@ -97,6 +99,21 @@ async function main() {
         save("unlocker", r.html);
       } catch (e) {
         console.log(`\n=== Web Unlocker ===\nfalló: ${(e as Error).message}`);
+      }
+    }
+  }
+
+  if (flag("scraperapi")) {
+    if (!env.SCRAPERAPI_KEY) {
+      console.log("\n=== ScraperAPI ===\nfalta SCRAPERAPI_KEY en el .env");
+    } else {
+      console.log("\n(ScraperAPI: esto gasta créditos; un pedido a Amazon cuesta 5)");
+      try {
+        const r = await new ScraperApiScraper({ apiKey: env.SCRAPERAPI_KEY }).fetchRaw(url, AbortSignal.timeout(70_000));
+        report("ScraperAPI", r.html, url, r.status);
+        save("scraperapi", r.html);
+      } catch (e) {
+        console.log(`\n=== ScraperAPI ===\nfalló: ${(e as Error).message}`);
       }
     }
   }

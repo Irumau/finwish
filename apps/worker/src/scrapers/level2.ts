@@ -14,7 +14,12 @@ export interface Level2Scraper {
   scrape(url: string, signal: AbortSignal): Promise<ScrapeData>;
 }
 
-export type Level2Slot = { scraper: Level2Scraper; budget?: SearchBudget };
+export type Level2Slot = {
+  scraper: Level2Scraper;
+  budget?: SearchBudget;
+  /** Si se define, el scraper solo se usa con las URLs que cumplan (p. ej. un servicio de pago solo para Amazon). */
+  appliesTo?: (url: string) => boolean;
+};
 export type Level2Result = { data: ScrapeData; via: string } | null;
 
 export const satisfies = (data: ScrapeData, need: Need) =>
@@ -39,7 +44,8 @@ export async function scrapeLevel2(url: string, slots: Level2Slot[], options: Op
   const log = options.log ?? (() => {});
   let best: { data: ScrapeData; via: string } | null = null;
 
-  for (const { scraper, budget } of slots) {
+  for (const { scraper, budget, appliesTo } of slots) {
+    if (appliesTo && !appliesTo(url)) continue; // no corresponde a esta tienda: ni se intenta ni se gasta cupo
     let refund: (() => Promise<void>) | undefined;
     if (budget) {
       const spent = await budget.tryConsume(options.kind);

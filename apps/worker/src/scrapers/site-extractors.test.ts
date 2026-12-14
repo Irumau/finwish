@@ -21,9 +21,17 @@ describe("parseProductPage: Amazon", () => {
     assert.equal(d.title, "Sceptre 27-inch FHD Gaming Monitor 165Hz");
     assert.equal(d.price, 189.99);
     assert.equal(d.currency, "USD");
-    assert.equal(d.storeName, "amazon.com"); // lo completa el parser genérico (dominio)
+    assert.equal(d.storeName, "Amazon");
     assert.equal(d.imageUrl, "https://m.media-amazon.com/images/I/abc.jpg");
     assert.equal(d.source, "site");
+  });
+  it("el título es el del producto, no el <title> de la pestaña con prefijo y categoría (caso real)", () => {
+    const html = `<html><head><title>Amazon.com: Marvel Titan Hero Series Action Figure Multipack : Toys &amp; Games</title></head>
+      <body><span id="productTitle"> Marvel Titan Hero Series Action Figure Multipack </span>
+      <div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">$38.99</span></span></div></body></html>`;
+    const d = parseProductPage(html, "https://www.amazon.com/dp/B08TQB3CDZ");
+    assert.equal(d.title, "Marvel Titan Hero Series Action Figure Multipack");
+    assert.deepEqual([d.price, d.currency], [38.99, "USD"]);
   });
   it("la moneda sale del país de la tienda (amazon.com.mx → MXN, amazon.es → EUR)", () => {
     const mx = parseProductPage(amazonPage('<span class="a-price"><span class="a-offscreen">$1,299.00</span></span>'), "https://www.amazon.com.mx/dp/B0CHHSFMRL");

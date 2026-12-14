@@ -5,7 +5,7 @@ import { parseProductHtml, type ScrapeData } from "./level1-http.scraper";
 type CheerioRoot = ReturnType<typeof cheerio.load>;
 type Extracted = Pick<ScrapeData, "title" | "imageUrl" | "storeName" | "price" | "currency"> & {
   /** Campos en los que la tienda tiene PRIORIDAD sobre el parser genérico (porque sus metadatos mienten). */
-  force?: ("storeName" | "currency")[];
+  force?: ("title" | "storeName" | "currency")[];
 };
 
 const clean = (value: string | undefined, max: number) => {
@@ -61,7 +61,8 @@ export function extractAmazon($: CheerioRoot, pageUrl: string): Extracted {
   const image = $("#landingImage").attr("data-old-hires") || $("#landingImage").attr("src") || undefined;
   const imageUrl = image && /^https?:\/\//.test(image) ? image : undefined;
 
-  return { title, imageUrl, storeName: "Amazon", price, currency };
+  // El <title> de la pestaña ("Amazon.com: ... : Juguetes y Juegos") trae ruido: el del producto es #productTitle.
+  return { title, imageUrl, storeName: "Amazon", price, currency, force: title ? ["title", "storeName"] : ["storeName"] };
 }
 
 // ---------- Shein ----------
@@ -101,10 +102,12 @@ export function applySiteExtractors(data: ScrapeData, html: string, pageUrl: str
   const force = new Set(found.force ?? []);
   // La moneda de Shein solo se impone si el precio NO vino del JSON-LD (ahí la moneda ya es la correcta).
   const forceCurrency = force.has("currency") && data.source !== "json-ld";
+  // Igual con el título: si el producto vino de JSON-LD (datos estructurados) ese título ya es el bueno.
+  const forceTitle = force.has("title") && data.source !== "json-ld";
 
   const merged: ScrapeData = {
     ...data,
-    title: data.title ?? found.title,
+    title: forceTitle ? (found.title ?? data.title) : (data.title ?? found.title),
     imageUrl: data.imageUrl ?? found.imageUrl,
     storeName: force.has("storeName") ? (found.storeName ?? data.storeName) : (data.storeName ?? found.storeName),
     price: data.price ?? found.price,

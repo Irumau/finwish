@@ -49,6 +49,10 @@ export const env = {
   // Reparto del cupo gratis de 5.000 créditos/mes (búsquedas + desbloqueo): la suma debe quedar por debajo.
   BRIGHTDATA_SERP_MONTHLY_LIMIT: positiveInt(process.env.BRIGHTDATA_SERP_MONTHLY_LIMIT, 3000),
   BRIGHTDATA_UNLOCKER_MONTHLY_LIMIT: positiveInt(process.env.BRIGHTDATA_UNLOCKER_MONTHLY_LIMIT, 1500),
+  // ScraperAPI (plan gratis: 1.000 créditos/mes; Amazon = 5 créditos por pedido). El tope se cuenta en PEDIDOS:
+  // 120 pedidos = 600 créditos, y quedan 400 para pruebas manuales.
+  SCRAPERAPI_KEY: process.env.SCRAPERAPI_KEY ?? "",
+  SCRAPERAPI_MONTHLY_REQUESTS: positiveInt(process.env.SCRAPERAPI_MONTHLY_REQUESTS, 120),
   // Trabajos de scraping en paralelo (TRD 2.3: 10 workers).
   SCRAPER_CONCURRENCY: positiveInt(process.env.SCRAPER_CONCURRENCY, 10),
   // SOLO PARA PRUEBAS LOCALES: permite scrapear localhost / IPs privadas (la tienda falsa

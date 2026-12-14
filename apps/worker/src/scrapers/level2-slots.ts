@@ -4,6 +4,7 @@ import { SearchBudget } from "../offers/budget";
 import { RedisCounters } from "../offers/redis-stores";
 import type { Level2Slot } from "./level2";
 import { PlaywrightScraper } from "./level2-playwright.scraper";
+import { ScraperApiScraper } from "./level2-scraperapi.scraper";
 import { BrightDataUnlockerScraper } from "./level2-unlocker.scraper";
 
 // Orden de la cascada: primero lo gratis (Playwright), después lo de pago (con presupuesto).
@@ -16,8 +17,32 @@ const unlocker =
     ? new BrightDataUnlockerScraper({ apiKey: env.BRIGHTDATA_API_KEY, zone: env.BRIGHTDATA_UNLOCKER_ZONE })
     : null;
 
+// ScraperAPI solo se usa con Amazon. Playwright (gratis) se prueba primero en todas las tiendas: Amazon lo
+// bloqueó en algunas pruebas y lo dejó pasar en otras, así que el pago queda de respaldo.
+export const isAmazonUrl = (url: string) => {
+  try {
+    return /(^|\.)amazon\.[a-z.]+$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+
+const scraperApi = env.SCRAPERAPI_KEY ? new ScraperApiScraper({ apiKey: env.SCRAPERAPI_KEY }) : null;
+
 const allSlots: Level2Slot[] = [
   ...(playwrightScraper ? [{ scraper: playwrightScraper }] : []),
+  ...(scraperApi
+    ? [{
+        scraper: scraperApi,
+        appliesTo: isAmazonUrl, // solo Amazon: es donde rinde (5 créditos por pedido)
+        budget: new SearchBudget("scraperapi", new RedisCounters(redis), {
+          limit: env.SCRAPERAPI_MONTHLY_REQUESTS,
+          window: "month",
+          hourlyLimit: 30,
+          softRatio: 0.8,
+        }),
+      }]
+    : []),
   ...(unlocker
     ? [{
         scraper: unlocker,

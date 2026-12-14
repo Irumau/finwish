@@ -76,4 +76,12 @@ describe("scrapeLevel2", () => {
     assert.equal(await scrapeLevel2("https://x.com/p", [{ scraper: slow }], { need: "complete", kind: "first" }), null);
     assert.ok(Date.now() - t0 < 1000);
   });
+  it("un scraper con appliesTo solo se usa con las tiendas que le corresponden (y no gasta cupo en las demás)", async () => {
+    const paid = fake("paid", true, async () => full);
+    const slot = { scraper: paid, budget: budget(1), appliesTo: (u: string) => u.includes("amazon") };
+    assert.equal(await scrapeLevel2("https://temu.com/p", [slot], { need: "complete", kind: "first" }), null);
+    assert.equal(paid.calls, 0);
+    assert.equal((await scrapeLevel2("https://www.amazon.com/dp/B0CHHSFMRL", [slot], { need: "complete", kind: "first" }))?.via, "paid");
+    assert.equal(paid.calls, 1, "el cupo de 1 seguía intacto después de la tienda que no correspondía");
+  });
 });
