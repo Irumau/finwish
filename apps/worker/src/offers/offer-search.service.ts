@@ -5,11 +5,19 @@ import { buildCacheKey, buildSearchQuery, isValidGtin } from "./query";
 import { sanitizeOffers } from "./sanitize";
 import type { LockStore, SearchCacheStore } from "./stores";
 
-/** Un proveedor junto con su política de refresco y (si es de pago) su presupuesto. */
+/**
+ * Un proveedor junto con su política de refresco y (si es de pago) su presupuesto.
+ *
+ * `chain`: los proveedores con el MISMO nombre de cadena van en orden de respaldo: se prueba
+ * el primero y solo se pasa al siguiente si el anterior no pudo dar ninguna respuesta. Sirve
+ * para los de pago, así no se gasta cuota de dos proveedores por la misma búsqueda.
+ * Sin `chain`, el proveedor se consulta siempre y en paralelo (ej. Mercado Libre, gratuito).
+ */
 export type ProviderSlot = {
   provider: SearchProvider;
   policy: PolicyConfig;
   budget?: SearchBudget;
+  chain?: string;
 };
 
 export type SearchContext = {
@@ -45,11 +53,38 @@ export class OfferSearchService {
     this.timeoutMs = deps.timeoutMs ?? 8000;
   }
 
-  /** Consulta todos los proveedores en PARALELO; uno lento o caído no bloquea a los demás. */
+  /**
+   * Los proveedores sueltos y cada cadena corren en PARALELO entre sí; dentro de una cadena
+   * se va en orden. Uno lento o caído no bloquea a los demás.
+   */
   async search(ctx: SearchContext, slots: ProviderSlot[]): Promise<ProviderResult[]> {
     const country = ctx.country.toUpperCase();
+    const context = { ...ctx, country };
     const applicable = slots.filter((s) => s.provider.supports(country));
-    return Promise.all(applicable.map((slot) => this.searchOne({ ...ctx, country }, slot)));
+
+    const solos: ProviderSlot[] = [];
+    const chains = new Map<string, ProviderSlot[]>();
+    for (const slot of applicable) {
+      if (!slot.chain) solos.push(slot);
+      else chains.set(slot.chain, [...(chains.get(slot.chain) ?? []), slot]);
+    }
+
+    const tasks: Promise<ProviderResult[]>[] = [
+      ...solos.map(async (slot) => [await this.searchOne(context, slot)]),
+      ...[...chains.values()].map((chain) => this.runChain(context, chain)),
+    ];
+    return (await Promise.all(tasks)).flat();
+  }
+
+  /** Prueba los proveedores de la cadena en orden; se detiene en el primero que dé respuesta. */
+  private async runChain(ctx: SearchContext, chain: ProviderSlot[]): Promise<ProviderResult[]> {
+    const results: ProviderResult[] = [];
+    for (const slot of chain) {
+      const result = await this.searchOne(ctx, slot);
+      results.push(result);
+      if (!needsFallback(result)) break;
+    }
+    return results;
   }
 
   private async searchOne(ctx: SearchContext, slot: ProviderSlot): Promise<ProviderResult> {
@@ -69,7 +104,16 @@ export class OfferSearchService {
     });
 
     if (decision.action === "serve") {
-      return { providerId: provider.id, source: "cache", reason: decision.reason, offers: cached?.offers ?? [] };
+      // Un ERROR guardado no es una respuesta: se marca como "stale" (si quedan ofertas viejas)
+      // o "none", para que una cadena pueda pasar al respaldo sin gastar la cuota del primero.
+      const wasError = cached?.status === "ERROR";
+      const offers = cached?.offers ?? [];
+      return {
+        providerId: provider.id,
+        source: wasError ? (offers.length > 0 ? "stale" : "none") : "cache",
+        reason: decision.reason,
+        offers,
+      };
     }
 
     // Desde aquí hay que buscar. Si no se puede, se devuelve lo guardado aunque esté viejo.
@@ -152,4 +196,15 @@ export class OfferSearchService {
       clearTimeout(timer);
     }
   }
+}
+
+/**
+ * ¿Hay que probar el siguiente proveedor de la cadena? Solo si este NO pudo responder y no hay
+ * nada que mostrar. NO se pasa al respaldo cuando:
+ *  - respondió "sin resultados" (otro buscador de Google diría lo mismo: sería gastar cuota en balde);
+ *  - quedan ofertas viejas para mostrar (mejor eso que gastar la cuota del respaldo);
+ *  - otra tarea ya está buscando lo mismo, o la consulta quedó vacía.
+ */
+function needsFallback(result: ProviderResult): boolean {
+  return result.source === "none" && result.reason !== "in-flight" && result.reason !== "empty-query";
 }

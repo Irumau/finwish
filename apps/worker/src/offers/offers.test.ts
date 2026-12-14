@@ -385,6 +385,116 @@ describe("OfferSearchService", () => {
   });
 });
 
+// ---------------------------------------------------------------- chain
+describe("cadena de respaldo", () => {
+  const boom = async () => { throw new Error("HTTP 500"); };
+  const chainSlots = (primary: ReturnType<typeof fakeProvider>, backup: ReturnType<typeof fakeProvider>, extra: Partial<ProviderSlot> = {}): ProviderSlot[] => [
+    { provider: primary.provider, policy: PAID_POLICY, chain: "global", ...extra },
+    { provider: backup.provider, policy: PAID_POLICY, chain: "global" },
+  ];
+
+  it("si el primero responde, el respaldo ni se toca", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true });
+    const b = fakeProvider("b", { paid: true });
+    await service.search(ctx(), chainSlots(a, b));
+    assert.equal(a.state.calls, 1);
+    assert.equal(b.state.calls, 0);
+  });
+
+  it("si el primero falla y no hay nada guardado, usa el respaldo", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true, impl: boom });
+    const b = fakeProvider("b", { paid: true });
+    const out = await service.search(ctx(), chainSlots(a, b));
+    assert.equal(b.state.calls, 1);
+    assert.equal(out.flatMap((r) => r.offers).length, 1);
+  });
+
+  it("si el primero no tiene presupuesto, el respaldo responde sin gastar la cuota del primero", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true });
+    const b = fakeProvider("b", { paid: true });
+    const empty = new SearchBudget("a", new MemoryCounters(), { limit: 0, window: "month", hourlyLimit: 1, softRatio: 1 });
+    await service.search(ctx(), chainSlots(a, b, { budget: empty }));
+    assert.equal(a.state.calls, 0);
+    assert.equal(b.state.calls, 1);
+  });
+
+  it("'sin resultados' del primero NO activa el respaldo (ni hoy ni después)", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true, impl: async () => [] });
+    const b = fakeProvider("b", { paid: true });
+    await service.search(ctx(), chainSlots(a, b));
+    await service.search(ctx(), chainSlots(a, b));
+    assert.equal(a.state.calls, 1);
+    assert.equal(b.state.calls, 0);
+  });
+
+  it("con ofertas viejas disponibles no se gasta el respaldo", async () => {
+    const { service, clock } = setup();
+    const a = fakeProvider("a", { paid: true });
+    const b = fakeProvider("b", { paid: true });
+    const budget = new SearchBudget("a", new MemoryCounters(), { limit: 1, window: "month", hourlyLimit: 10, softRatio: 1 });
+    await service.search(ctx(), chainSlots(a, b, { budget })); // gasta la única búsqueda de a
+    clock.now += 20 * DAY;
+    const out = await service.search(ctx({ mainPrice: 300 }), chainSlots(a, b, { budget }));
+    assert.equal(out[0]?.source, "stale");
+    assert.equal(b.state.calls, 0);
+  });
+
+  it("tras usar el respaldo, las siguientes búsquedas salen del caché sin llamar a nadie", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true, impl: boom });
+    const b = fakeProvider("b", { paid: true });
+    await service.search(ctx(), chainSlots(a, b));
+    const out = await service.search(ctx(), chainSlots(a, b)); // a está en enfriamiento tras su error
+    assert.equal(a.state.calls, 1);
+    assert.equal(b.state.calls, 1);
+    assert.equal(out.flatMap((r) => r.offers).length, 1);
+  });
+
+  it("si otra tarea ya busca lo mismo (in-flight), no se gasta el respaldo", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true, impl: () => new Promise((r) => setTimeout(() => r([offer()]), 30)) });
+    const b = fakeProvider("b", { paid: true });
+    await Promise.all([service.search(ctx(), chainSlots(a, b)), service.search(ctx(), chainSlots(a, b))]);
+    assert.equal(a.state.calls, 1);
+    assert.equal(b.state.calls, 0);
+  });
+
+  it("si el primero no soporta el país, empieza por el siguiente", async () => {
+    const { service } = setup();
+    const a = fakeProvider("a", { paid: true, countries: ["US"] });
+    const b = fakeProvider("b", { paid: true });
+    await service.search(ctx({ country: "AR" }), chainSlots(a, b));
+    assert.equal(a.state.calls, 0);
+    assert.equal(b.state.calls, 1);
+  });
+
+  it("un proveedor suelto (ej. Mercado Libre) corre siempre, en paralelo con la cadena", async () => {
+    const { service } = setup();
+    const ml = fakeProvider("ml");
+    const a = fakeProvider("a", { paid: true });
+    const b = fakeProvider("b", { paid: true });
+    const out = await service.search(ctx(), [{ provider: ml.provider, policy: FREE_POLICY }, ...chainSlots(a, b)]);
+    assert.equal(ml.state.calls, 1);
+    assert.equal(a.state.calls, 1);
+    assert.equal(b.state.calls, 0);
+    assert.deepEqual(out.map((r) => r.providerId).sort(), ["a", "ml"]);
+  });
+
+  it("si toda la cadena falla, devuelve vacío sin romper al proveedor suelto", async () => {
+    const { service } = setup();
+    const ml = fakeProvider("ml");
+    const a = fakeProvider("a", { paid: true, impl: boom });
+    const b = fakeProvider("b", { paid: true, impl: boom });
+    const out = await service.search(ctx(), [{ provider: ml.provider, policy: FREE_POLICY }, ...chainSlots(a, b)]);
+    assert.equal(out.find((r) => r.providerId === "ml")?.offers.length, 1);
+    assert.equal(out.filter((r) => r.providerId !== "ml").every((r) => r.offers.length === 0), true);
+  });
+});
+
 // ----------------------------------------------------------------- rank
 describe("rankOffers", () => {
   const convert = (amount: number, from: string, to: string) => (from === "ARS" && to === "USD" ? amount / 1000 : null);
