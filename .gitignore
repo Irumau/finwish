@@ -12,6 +12,9 @@ out/
 .eslintcache
 coverage/
 
+# ---  Carpetas de desarrollo --- 
+scripts/
+
 # --- Pruebas (Playwright / Vitest) ---
 playwright-report/
 test-results/
