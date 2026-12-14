@@ -4,6 +4,7 @@ import { db, products, productPriceHistory } from "@finwish/database";
 import type { UrlScrapeJobData } from "@finwish/shared-types";
 import { env } from "../config/env";
 import { FetchError } from "../lib/safe-fetch";
+import { enqueueRelatedProducts } from "../queues/related-products.queue";
 import { isComplete, scrapeLevel1, type ScrapeData } from "../scrapers/level1-http.scraper";
 
 /**
@@ -63,6 +64,16 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
       productId: product.id,
       price: price.toFixed(2),
     });
+  }
+
+  // Con el producto resuelto se buscan ofertas más baratas. Si falla el encolado, el scrapeo
+  // ya quedó guardado: solo se pierde la búsqueda de ofertas, y se lanza al volver a verlo.
+  if (status === "COMPLETED") {
+    try {
+      await enqueueRelatedProducts(product.id);
+    } catch (error) {
+      console.warn("[scrape] no se pudo encolar la búsqueda de ofertas:", (error as Error).message);
+    }
   }
 
   console.log(

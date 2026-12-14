@@ -1,6 +1,7 @@
 import {
   pgTable, uuid, text, varchar, char, numeric, timestamp, index,
 } from 'drizzle-orm/pg-core';
+import { products } from './products';
 
 export type OfferSearchStatus = 'OK' | 'EMPTY' | 'ERROR';
 
@@ -44,5 +45,35 @@ export const productOffers = pgTable(
   (t) => [index('idx_product_offers_search_key').on(t.searchKey)],
 );
 
+/**
+ * Resultado FINAL que ve el usuario: las ofertas ya filtradas y ordenadas para un producto y un
+ * país. Las escribe el worker (job related-products) y las lee la API. Cada recálculo reemplaza
+ * el conjunto completo de ese producto + país. Los precios de la oferta están en su moneda
+ * original; `price_in_main` y `diff_pct` están respecto al producto original.
+ */
+export const relatedOffers = pgTable(
+  'related_offers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    country: char('country', { length: 2 }).notNull(),
+    providerId: varchar('provider_id', { length: 30 }).notNull(),
+    storeName: varchar('store_name', { length: 100 }).notNull(),
+    title: varchar('title', { length: 500 }).notNull(),
+    url: text('url').notNull(),
+    imageUrl: text('image_url'),
+    price: numeric('price', { precision: 12, scale: 2 }).notNull(),
+    currency: varchar('currency', { length: 3 }).notNull(),
+    // Precio convertido a la moneda del producto original, y diferencia relativa (−0.1200 = 12 % más barata).
+    priceInMain: numeric('price_in_main', { precision: 12, scale: 2 }).notNull(),
+    diffPct: numeric('diff_pct', { precision: 7, scale: 4 }).notNull(),
+    computedAt: timestamp('computed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_related_offers_product_country').on(t.productId, t.country, t.diffPct)],
+);
+
 export type OfferSearch = typeof offerSearches.$inferSelect;
 export type ProductOffer = typeof productOffers.$inferSelect;
+export type RelatedOffer = typeof relatedOffers.$inferSelect;

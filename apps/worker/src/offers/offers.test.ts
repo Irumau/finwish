@@ -528,4 +528,17 @@ describe("rankOffers", () => {
     const r = rankOffers([offer({ url: "https://tienda-main.com/p/9", price: 90 })].map(withProv), main, convert);
     assert.equal(r.length, 0);
   });
+
+  it("descarta la misma tienda aunque el enlace apunte a Google (se compara el nombre-dominio)", () => {
+    const main2 = { price: 100, currency: "ARS", url: "https://articulo.mercadolibre.com.ar/MLA-1" };
+    const r = rankOffers(
+      [
+        offer({ url: "https://www.google.com/search?ibp=oshop&q=x", storeName: "mercadolibre.com.ar", price: 90, currency: "ARS" }),
+        offer({ url: "https://www.google.com/search?ibp=oshop&q=y", storeName: "otra-tienda.com.ar", price: 95, currency: "ARS" }),
+      ].map(withProv),
+      main2,
+      convert,
+    );
+    assert.deepEqual(r.map((o) => o.storeName), ["otra-tienda.com.ar"]);
+  });
 });

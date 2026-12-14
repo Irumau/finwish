@@ -18,6 +18,17 @@ const host = (url: string) => {
   }
 };
 
+/** Dominio de la tienda de una oferta: el del enlace, y también el nombre si es un dominio (Google Shopping enlaza a Google, no a la tienda). */
+const storeHosts = (offer: RawOffer): string[] => {
+  const hosts = [host(offer.url)];
+  const name = offer.storeName.trim().toLowerCase().replace(/^www\./, "");
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) hosts.push(name);
+  return hosts.filter(Boolean);
+};
+
+/** Mismo sitio o uno es subdominio del otro (articulo.mercadolibre.com.ar ~ mercadolibre.com.ar). */
+const sameSite = (a: string, b: string) => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
+
 /**
  * Une las ofertas de todos los proveedores y deja las útiles (TRD 2.4):
  *  - convierte cada precio a la moneda del producto original para poder compararlos;
@@ -35,7 +46,7 @@ export function rankOffers(
   const ranked: RankedOffer[] = [];
 
   for (const offer of offers) {
-    if (mainHost && host(offer.url) === mainHost) continue;
+    if (mainHost && storeHosts(offer).some((h) => sameSite(h, mainHost))) continue;
     const priceInMain =
       offer.currency === main.currency ? offer.price : convert(offer.price, offer.currency, main.currency);
     if (priceInMain === null || !Number.isFinite(priceInMain) || priceInMain <= 0) continue;

@@ -9,7 +9,9 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "offers:smoke": "tsx src/offers/smoke.ts"
+    "offers:smoke": "tsx src/offers/smoke.ts",
+    "brightdata:try": "tsx src/offers/try-brightdata.ts",
+    "related:run": "tsx src/offers/run-related.ts"
   },
   "dependencies": {
     "@finwish/database": "workspace:*",

@@ -23,6 +23,15 @@ const positiveInt = (value: string | undefined, fallback: number) => {
 export const env = {
   NODE_ENV: process.env.NODE_ENV ?? "development",
   REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
+  // Bright Data (búsqueda de ofertas en Google Shopping). Opcionales: sin ellas el proveedor
+  // simplemente no se activa. NUNCA se escriben en el código ni se muestran en logs.
+  BRIGHTDATA_API_KEY: process.env.BRIGHTDATA_API_KEY ?? "",
+  BRIGHTDATA_SERP_ZONE: process.env.BRIGHTDATA_SERP_ZONE ?? "",
+  // Países donde se buscan ofertas (cada búsqueda en un país distinto gasta cuota). ISO-3166, separados por coma.
+  OFFERS_COUNTRIES: (process.env.OFFERS_COUNTRIES ?? "AR,CO")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter((c) => /^[A-Z]{2}$/.test(c)),
   // Trabajos de scraping en paralelo (TRD 2.3: 10 workers).
   SCRAPER_CONCURRENCY: positiveInt(process.env.SCRAPER_CONCURRENCY, 10),
   // SOLO PARA PRUEBAS LOCALES: permite scrapear localhost / IPs privadas (la tienda falsa
