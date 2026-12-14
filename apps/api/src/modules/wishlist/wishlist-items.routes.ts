@@ -1,13 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import {
-  db,
-  users,
-  products,
-  savingsGoals,
-  wishlistContributions,
-  wishlistItems,
-} from "@finwish/database";
-import { and, desc, eq, ne, sum } from "drizzle-orm";
+import { db, products, savingsGoals, wishlistItems } from "@finwish/database";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import {
   createWishlistItemSchema,
@@ -17,60 +10,11 @@ import {
 } from "@finwish/shared-types";
 import { normalizeUrl, hashUrl } from "../../lib/url";
 import { isUniqueViolation } from "../../lib/db-errors";
+import { findItemView, findOwnGoalId, getUserCurrency, itemsQuery } from "./wishlist.queries";
 import { toWishlistItemView } from "./wishlist.mapper";
 import { enqueueUrlScrape } from "../../queues/url-scrape.queue";
 import { enqueueRelatedProducts } from "../../queues/related-products.queue";
 import { getRatesSafe } from "../currency/currency.service";
-import type { RatesSnapshot } from "../currency/exchange-rate.provider";
-
-// ---------- utils (to-do: mover a un archivo aparte) ----------
-
-/** Ítem + producto + meta (si hay) + ahorro de la meta. Falta .where() y .groupBy(). */
-function itemsQuery() {
-  return db
-    .select({
-      item: wishlistItems,
-      product: products,
-      goal: savingsGoals,
-      saved: sum(wishlistContributions.amount),
-    })
-    .from(wishlistItems)
-    .innerJoin(products, eq(products.id, wishlistItems.productId))
-    .leftJoin(savingsGoals, eq(savingsGoals.id, wishlistItems.savingsGoalId))
-    .leftJoin(
-      wishlistContributions,
-      eq(wishlistContributions.savingsGoalId, savingsGoals.id),
-    );
-}
-
-async function findItemView(
-  itemId: string,
-  userId: string,
-  currency: string,
-  rates: RatesSnapshot | null,
-) {
-  const [row] = await itemsQuery()
-    .where(and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)))
-    .groupBy(wishlistItems.id, products.id, savingsGoals.id);
-  return row ? toWishlistItemView(row, currency, rates) : null;
-}
-
-async function getUserCurrency(userId: string) {
-  const [user] = await db
-    .select({ currencyCode: users.currencyCode })
-    .from(users)
-    .where(eq(users.id, userId));
-  return user?.currencyCode ?? null;
-}
-
-/** La meta debe ser del usuario. Devuelve su id o null. */
-async function findOwnGoalId(goalId: string, userId: string) {
-  const [goal] = await db
-    .select({ id: savingsGoals.id })
-    .from(savingsGoals)
-    .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, userId)));
-  return goal?.id ?? null;
-}
 
 export default async function wishlistItemsRoutes(app: FastifyInstance) {
   // ---------- POST: agregar un ítem (solo con el enlace) ----------

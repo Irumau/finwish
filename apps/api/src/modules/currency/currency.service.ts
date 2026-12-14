@@ -1,4 +1,5 @@
 import { redis } from "../../config/redis";
+import { rateBetween } from "./convert";
 import { fetchUsdRates, type RatesSnapshot } from "./exchange-rate.provider";
 
 const CACHE_KEY = "fx:usd"; // copia fresca, con vencimiento
@@ -38,29 +39,8 @@ export async function getRatesSafe(): Promise<RatesSnapshot | null> {
   }
 }
 
-/** Tasa de `from` a `to`. null si alguna moneda no está en las tasas. */
-export function rateBetween(
-  from: string,
-  to: string,
-  snap: RatesSnapshot,
-): number | null {
-  if (from === to) return 1;
-  const rateFrom = snap.rates[from];
-  const rateTo = snap.rates[to];
-  if (!rateFrom || !rateTo) return null;
-  return rateTo / rateFrom; // pasando por USD
-}
-
-/** Convierte centavos de `from` a `to`, redondeando a centavo entero. */
-export function convertCents(
-  cents: number,
-  from: string,
-  to: string,
-  snap: RatesSnapshot,
-): number | null {
-  const rate = rateBetween(from, to, snap);
-  return rate === null ? null : Math.round(cents * rate);
-}
+// rateBetween y convertCents viven en ./convert (puras, sin conexiones); se reexportan para no cambiar a los demás.
+export { convertCents, rateBetween } from "./convert";
 
 export type BaseConversion = { baseCents: number; rate: number };
 

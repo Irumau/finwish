@@ -39,10 +39,17 @@ export const wishlistItems = pgTable(
     status: varchar('status', { length: 20 }).$type<WishlistStatus>().default('SAVING'),
     targetDate: date('target_date'),
     notes: text('notes'),
+    // Datos cargados A MANO por el usuario cuando el scraping no pudo obtenerlos (NEEDS_MANUAL_INPUT).
+    // Son PERSONALES a propósito: el producto es global y un precio falso o equivocado de un usuario
+    // no debe cambiarle el semáforo a los demás. Solo se usan mientras el producto no tiene precio propio.
+    manualTitle: varchar('manual_title', { length: 500 }),
+    manualPrice: numeric('manual_price', { precision: 12, scale: 2 }),
+    manualCurrency: varchar('manual_currency', { length: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
   },
   (t) => [
+    check('chk_wishlist_manual_price_positive', sql`${t.manualPrice} IS NULL OR ${t.manualPrice} > 0`),
     index('idx_wishlist_user_status').on(t.userId, t.status),
     index('idx_wishlist_user_product').on(t.userId, t.productId),
     index('idx_wishlist_user_created').on(t.userId, t.createdAt),

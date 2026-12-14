@@ -1,6 +1,6 @@
 import type { Product, RelatedOffer, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
 import { fromCents, toCents } from "../../lib/money";
-import { convertCents } from "../currency/currency.service";
+import { convertCents } from "../currency/convert";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
 /** Meta de ahorro tal como la ve el cliente: sin userId. */
@@ -40,8 +40,32 @@ export function getTrafficLight(savedCents: number, priceCents: number): Traffic
 
 
 export function toPublicWishlistItem(item: WishlistItem) {
-  const { userId: _userId, ...rest } = item;
+  // userId es interno; los datos manuales se exponen aparte, agrupados en `manual`
+  const { userId: _userId, manualTitle: _t, manualPrice: _p, manualCurrency: _c, ...rest } = item;
   return rest;
+}
+
+export type PriceSource = "SCRAPED" | "MANUAL";
+
+/**
+ * Qué precio manda para este ítem:
+ *  1. el que obtuvo el scraper, si el producto lo tiene (dato global, siempre gana);
+ *  2. si no, el que cargó el usuario a mano en SU ítem;
+ *  3. si no, ninguno.
+ * Así un precio manual nunca pisa a uno real, y nunca le llega a otro usuario.
+ */
+export function resolvePrice(
+  product: Pick<Product, "currentPrice" | "currency">,
+  item: Pick<WishlistItem, "manualPrice" | "manualCurrency">,
+  userCurrency: string,
+): { price: string | null; currency: string; source: PriceSource | null } {
+  if (product.currentPrice !== null && Number(product.currentPrice) > 0) {
+    return { price: product.currentPrice, currency: product.currency ?? userCurrency, source: "SCRAPED" };
+  }
+  if (item.manualPrice !== null && Number(item.manualPrice) > 0) {
+    return { price: item.manualPrice, currency: item.manualCurrency ?? userCurrency, source: "MANUAL" };
+  }
+  return { price: null, currency: product.currency ?? userCurrency, source: null };
 }
 
 export function toPublicProduct(p: Product) {
@@ -67,12 +91,11 @@ export function toWishlistItemView(
   rates: RatesSnapshot | null,
 ) {
   const savedCents = toCents(row.saved);
-  const productCurrency = row.product.currency ?? userCurrency;
-  const priceCents = row.product.currentPrice
-    ? toCents(row.product.currentPrice)
-    : null;
+  const effective = resolvePrice(row.product, row.item, userCurrency);
+  const productCurrency = effective.currency;
+  const priceCents = effective.price ? toCents(effective.price) : null;
 
-  // Precio del producto expresado en la moneda base del usuario
+  // Precio expresado en la moneda base del usuario
   let priceInBaseCents: number | null = null;
   if (priceCents !== null && priceCents > 0) {
     priceInBaseCents =
@@ -92,6 +115,13 @@ export function toWishlistItemView(
     ...toPublicWishlistItem(row.item),
     product: toPublicProduct(row.product),
     goal: row.goal ? toSavingsGoalWithProgress(row.goal, savedCents) : null,
+    // El cliente muestra el formulario manual cuando `needsManualInput` es true y aún no hay precio
+    needsManualInput: row.product.scrapeStatus === "NEEDS_MANUAL_INPUT" || row.product.scrapeStatus === "FAILED",
+    priceSource: effective.source,
+    manual:
+      row.item.manualPrice !== null
+        ? { title: row.item.manualTitle, price: row.item.manualPrice, currency: row.item.manualCurrency }
+        : null,
     priceInBaseCurrency:
       priceInBaseCents !== null ? fromCents(priceInBaseCents) : null,
     trafficLight,

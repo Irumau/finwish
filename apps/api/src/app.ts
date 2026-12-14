@@ -21,6 +21,7 @@ import budgetRoutes from "./modules/finance/budget.routes";
 import savingGoalsRoutes from "./modules/wishlist/savings-goals.routes";
 import wishlistItemsRoutes from "./modules/wishlist/wishlist-items.routes";
 import wishlistOffersRoutes from "./modules/wishlist/wishlist-offers.routes";
+import wishlistManualRoutes from "./modules/wishlist/wishlist-manual.routes";
 import currencyRoutes from "./modules/currency/currency.routes";
 
 /**
@@ -95,6 +96,7 @@ export function buildApp() {
   app.register(savingGoalsRoutes, {prefix});
   app.register(wishlistItemsRoutes, { prefix });
   app.register(wishlistOffersRoutes, { prefix });
+  app.register(wishlistManualRoutes, { prefix });
   app.register(currencyRoutes, { prefix });
 
 
