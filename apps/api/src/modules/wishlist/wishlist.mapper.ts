@@ -1,4 +1,4 @@
-import type { Product, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
+import type { Product, RelatedOffer, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
 import { fromCents, toCents } from "../../lib/money";
 import { convertCents } from "../currency/currency.service";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
@@ -95,5 +95,32 @@ export function toWishlistItemView(
     priceInBaseCurrency:
       priceInBaseCents !== null ? fromCents(priceInBaseCents) : null,
     trafficLight,
+  };
+}
+
+/**
+ * Oferta relacionada tal como la ve el cliente. `price` está en la moneda de la tienda;
+ * `priceInBaseCurrency` en la del usuario (null si no hay tasas). Sin ids internos ni proveedor.
+ * `diffPct` es relativo al producto original: -0.12 = 12 % más barata.
+ */
+export function toRelatedOfferView(
+  offer: RelatedOffer,
+  userCurrency: string,
+  rates: RatesSnapshot | null,
+) {
+  let priceInBaseCents: number | null = null;
+  if (offer.currency === userCurrency) priceInBaseCents = toCents(offer.price);
+  else if (rates) priceInBaseCents = convertCents(toCents(offer.price), offer.currency, userCurrency, rates);
+
+  return {
+    storeName: offer.storeName,
+    title: offer.title,
+    url: offer.url,
+    imageUrl: offer.imageUrl,
+    price: offer.price,
+    currency: offer.currency,
+    priceInBaseCurrency: priceInBaseCents !== null ? fromCents(priceInBaseCents) : null,
+    diffPct: Number(offer.diffPct),
+    match: offer.match,
   };
 }

@@ -19,6 +19,7 @@ import { normalizeUrl, hashUrl } from "../../lib/url";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { toWishlistItemView } from "./wishlist.mapper";
 import { enqueueUrlScrape } from "../../queues/url-scrape.queue";
+import { enqueueRelatedProducts } from "../../queues/related-products.queue";
 import { getRatesSafe } from "../currency/currency.service";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
@@ -184,6 +185,14 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
             await enqueueUrlScrape(product.id);
           } catch (error) {
             request.log.error({ err: error }, "No se pudo encolar el scraping");
+          }
+        } else if (product.scrapeStatus === "COMPLETED") {
+          // Producto ya resuelto (lo agregó otro usuario): puede faltar buscar ofertas para el
+          // país de este usuario. El worker decide si de verdad hace falta (caché y presupuesto).
+          try {
+            await enqueueRelatedProducts(product.id, true);
+          } catch (error) {
+            request.log.error({ err: error }, "No se pudo encolar la búsqueda de ofertas");
           }
         }
 
