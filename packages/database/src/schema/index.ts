@@ -5,3 +5,4 @@ export * from './products';
 export * from './finance';
 export * from './savings-goals';
 export * from './wishlist';
+export * from './product-offers';
