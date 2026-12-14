@@ -58,7 +58,7 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
     recentlyViewed: job.data.recentlyViewed ?? true,
   });
 
-  const summary: Record<string, number | "conservado"> = {};
+  const summary: Record<string, string> = {};
   for (const outcome of outcomes) {
     if (!outcome.replace) {
       summary[outcome.country] = "conservado"; // ningún proveedor respondió: no se borra lo anterior
@@ -83,11 +83,13 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
           currency: o.currency,
           priceInMain: o.priceInMainCurrency.toFixed(2),
           diffPct: o.diffPct.toFixed(4),
+          match: o.match,
           computedAt: now,
         })),
       );
     });
-    summary[outcome.country] = outcome.offers.length;
+    const exact = outcome.offers.filter((o) => o.match === "exact").length;
+    summary[outcome.country] = `${outcome.offers.length} (${exact} mismo producto)`;
   }
 
   console.log(`[related] ${product.url} -> ${JSON.stringify(summary)}`);

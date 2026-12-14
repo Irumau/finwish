@@ -1,10 +1,13 @@
 import type { RawOffer } from "../providers/types";
+import { classifyMatch, type MatchLevel } from "./similarity";
 
 export type OfferWithProvider = RawOffer & { providerId: string };
 export type RankedOffer = OfferWithProvider & {
   priceInMainCurrency: number;
   /** (oferta − original) / original. −0.12 = 12 % más barata. */
   diffPct: number;
+  /** exact = mismo producto · similar = alternativa parecida. */
+  match: MatchLevel;
 };
 
 /** Convierte un monto entre monedas; devuelve null si no hay tasa. */
@@ -34,11 +37,13 @@ const sameSite = (a: string, b: string) => a === b || a.endsWith(`.${b}`) || b.e
  *  - convierte cada precio a la moneda del producto original para poder compararlos;
  *  - descarta las que difieren más de ±40 % (casi seguro es otro producto o un accesorio);
  *  - descarta las de la misma tienda que el producto original;
+ *  - si se conoce el título del original, descarta las que son OTRO producto y marca el resto como
+ *    "exact" (mismo producto) o "similar" (alternativa parecida);
  *  - ordena de la más barata a la más cara respecto al original.
  */
 export function rankOffers(
   offers: OfferWithProvider[],
-  main: { price: number; currency: string; url?: string },
+  main: { price: number; currency: string; url?: string; title?: string },
   convert: ConvertFn,
   maxVariance = 0.4,
 ): RankedOffer[] {
@@ -53,7 +58,12 @@ export function rankOffers(
 
     const diffPct = (priceInMain - main.price) / main.price;
     if (Math.abs(diffPct) > maxVariance) continue;
-    ranked.push({ ...offer, priceInMainCurrency: Math.round(priceInMain * 100) / 100, diffPct });
+
+    // Sin título del original no se puede comparar: se deja pasar como "similar".
+    const match = main.title ? classifyMatch(main.title, offer.title) : "similar";
+    if (!match) continue;
+
+    ranked.push({ ...offer, priceInMainCurrency: Math.round(priceInMain * 100) / 100, diffPct, match });
   }
   return ranked.sort((a, b) => a.diffPct - b.diffPct);
 }

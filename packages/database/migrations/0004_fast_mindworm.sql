@@ -1,0 +1,1 @@
+ALTER TABLE "related_offers" ADD COLUMN "match" varchar(10) DEFAULT 'similar' NOT NULL;

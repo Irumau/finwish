@@ -37,7 +37,7 @@ describe("computeRelatedOffers", () => {
   const product = { title: "Auriculares Logitech Zone 985", url: "https://articulo.mercadolibre.com.ar/MLA-1", price: 100000, currency: "ARS" };
   const o = (storeName: string, price: number, currency = "ARS", id = storeName + price): RawOffer => ({
     storeName,
-    title: `Auriculares ${id}`,
+    title: `Auriculares Logitech Zone 985 ${id}`,
     url: `https://www.google.com/search?ibp=oshop&q=${encodeURIComponent(id)}`,
     price,
     currency,

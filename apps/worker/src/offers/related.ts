@@ -58,7 +58,7 @@ export async function computeRelatedOffers(args: {
 
     const ranked = rankOffers(
       merged,
-      { price: product.price, currency: product.currency, url: product.url },
+      { price: product.price, currency: product.currency, url: product.url, title: product.title },
       convert,
     ).slice(0, limit);
 

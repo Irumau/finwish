@@ -69,6 +69,8 @@ export const relatedOffers = pgTable(
     // Precio convertido a la moneda del producto original, y diferencia relativa (−0.1200 = 12 % más barata).
     priceInMain: numeric('price_in_main', { precision: 12, scale: 2 }).notNull(),
     diffPct: numeric('diff_pct', { precision: 7, scale: 4 }).notNull(),
+    // 'exact' = mismo producto · 'similar' = alternativa parecida (la app los muestra por separado).
+    match: varchar('match', { length: 10 }).$type<'exact' | 'similar'>().notNull().default('similar'),
     computedAt: timestamp('computed_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('idx_related_offers_product_country').on(t.productId, t.country, t.diffPct)],
