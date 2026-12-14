@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { parseProductPage } from "./site-extractors";
+
+// OJO: este HTML es SINTÉTICO, armado con la estructura conocida de las páginas de Amazon.
+// No es una captura real; sirve para verificar la lógica. Si Amazon cambia su HTML, hay que
+// actualizar los selectores con una página real (pnpm --filter @finwish/worker scrape:debug <url> --save).
+const amazonPage = (priceBlock: string) => `
+<html><head><meta name="title" content="Amazon.com: Sceptre Monitor"></head><body>
+  <span id="productTitle">   Sceptre 27-inch   FHD Gaming Monitor 165Hz   </span>
+  <img id="landingImage" src="https://m.media-amazon.com/images/I/abc.jpg">
+  <div id="corePrice_feature_div">${priceBlock}</div>
+</body></html>`;
+
+describe("parseProductPage: Amazon", () => {
+  it("toma título, imagen y el precio ACTUAL (no el tachado de lista)", () => {
+    const html = amazonPage(`
+      <span class="a-price a-text-price"><span class="a-offscreen">$249.99</span></span>
+      <span class="a-price"><span class="a-offscreen">$189.99</span></span>`);
+    const d = parseProductPage(html, "https://www.amazon.com/dp/B0CHHSFMRL");
+    assert.equal(d.title, "Sceptre 27-inch FHD Gaming Monitor 165Hz");
+    assert.equal(d.price, 189.99);
+    assert.equal(d.currency, "USD");
+    assert.equal(d.storeName, "amazon.com"); // lo completa el parser genérico (dominio)
+    assert.equal(d.imageUrl, "https://m.media-amazon.com/images/I/abc.jpg");
+    assert.equal(d.source, "site");
+  });
+  it("la moneda sale del país de la tienda (amazon.com.mx → MXN, amazon.es → EUR)", () => {
+    const mx = parseProductPage(amazonPage('<span class="a-price"><span class="a-offscreen">$1,299.00</span></span>'), "https://www.amazon.com.mx/dp/B0CHHSFMRL");
+    assert.deepEqual([mx.price, mx.currency], [1299, "MXN"]);
+    const es = parseProductPage(amazonPage('<span class="a-price"><span class="a-offscreen">1.299,00 €</span></span>'), "https://www.amazon.es/dp/B0CHHSFMRL");
+    assert.deepEqual([es.price, es.currency], [1299, "EUR"]);
+  });
+  it("si no hay precio visible (agotado, captcha) no inventa uno", () => {
+    const d = parseProductPage(amazonPage(""), "https://www.amazon.com/dp/B0CHHSFMRL");
+    assert.equal(d.price, undefined);
+    assert.equal(d.title, "Sceptre 27-inch FHD Gaming Monitor 165Hz");
+  });
+  it("no pisa datos que el parser genérico ya obtuvo (JSON-LD)", () => {
+    const html = `<html><head><script type="application/ld+json">{"@type":"Product","name":"Desde JSON-LD","offers":{"@type":"Offer","price":"150.00","priceCurrency":"USD"}}</script></head>
+      <body><span id="productTitle">Otro título</span><span class="a-price"><span class="a-offscreen">$999.00</span></span></body></html>`;
+    const d = parseProductPage(html, "https://www.amazon.com/dp/B0CHHSFMRL");
+    assert.equal(d.title, "Desde JSON-LD");
+    assert.equal(d.price, 150);
+  });
+  it("otras tiendas siguen usando solo el parser genérico", () => {
+    const d = parseProductPage('<html><body><span id="productTitle">x</span></body></html>', "https://tienda.com/p/1");
+    assert.equal(d.title, undefined);
+    assert.equal(d.source, "none");
+  });
+});
+
+// HTML SINTÉTICO que reproduce lo que se comprobó en páginas reales (guardadas con scrape:debug).
+describe("parseProductPage: Shein", () => {
+  const shein = (currencyMeta: string) => `<html><head>
+    <meta property="og:title" content="Camiseta de hombre | SHEIN">
+    <meta property="product:price:amount" content="25624">
+    <meta property="product:price:currency" content="${currencyMeta}">
+    <meta property="og:site_name" content="SHEIN"></head>
+    <body><script>window.gbRawData = {"bsLibsEnvs":{"lang":"arg","langPath":"","currency":"ARS","csrf_token":"x"}}</script></body></html>`;
+  it("la moneda sale de la configuración del sitio y no del metadato OpenGraph (que dice USD)", () => {
+    const d = parseProductPage(shein("USD"), "https://arg.shein.com/camiseta-p-494505280.html");
+    assert.deepEqual([d.price, d.currency], [25624, "ARS"]);
+  });
+  it("si la página no trae esa configuración, no inventa nada (queda lo que dé el parser genérico)", () => {
+    const html = shein("USD").replace('"bsLibsEnvs":{"lang":"arg","langPath":"","currency":"ARS","csrf_token":"x"}', '"otra":1');
+    const d = parseProductPage(html, "https://arg.shein.com/camiseta-p-494505280.html");
+    assert.equal(d.currency, "USD");
+  });
+  it("si el precio ya vino del JSON-LD no se pisa su moneda", () => {
+    const html = `<html><head><script type="application/ld+json">{"@type":"Product","name":"X","offers":{"@type":"Offer","price":"100","priceCurrency":"EUR"}}</script></head>
+      <body><script>{"bsLibsEnvs":{"currency":"ARS"}}</script></body></html>`;
+    const d = parseProductPage(html, "https://es.shein.com/x-p-1.html");
+    assert.deepEqual([d.price, d.currency, d.source], [100, "EUR", "json-ld"]);
+  });
+});
+
+describe("parseProductPage: AliExpress", () => {
+  it('corrige el nombre de tienda "aliexpress." y respeta el precio del JSON-LD', () => {
+    const html = `<html><head><meta property="og:site_name" content="aliexpress.">
+      <script type="application/ld+json">{"@type":"Product","name":"Gafas","offers":{"@type":"Offer","priceCurrency":"ARS","price":"13617."}}</script></head></html>`;
+    const d = parseProductPage(html, "https://es.aliexpress.com/item/1005013716800843.html");
+    assert.deepEqual([d.storeName, d.price, d.currency], ["AliExpress", 13617, "ARS"]);
+  });
+});

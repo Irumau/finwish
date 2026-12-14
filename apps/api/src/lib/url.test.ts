@@ -50,4 +50,36 @@ describe("normalizeUrl: otras tiendas", () => {
     assert.throws(() => normalizeUrl("javascript:alert(1)"));
     assert.throws(() => normalizeUrl("file:///etc/passwd"));
   });
+
+  it("Shein: deja slug + ID de producto y descarta todo el seguimiento", () => {
+    const long =
+      "https://arg.shein.com/Men-s-Summer-Versatile-Fashion-Contrast-Color-Minimalist-English-Letter-Print-Crew-Neck-Loose-Short-Sleeve-T-Shirt-p-494505280.html?imgRatio=3-4&detailBusinessFrom=0-1_494505280%7C0-2&mallCode=1&pageListType=4";
+    const clean = "https://arg.shein.com/Men-s-Summer-Versatile-Fashion-Contrast-Color-Minimalist-English-Letter-Print-Crew-Neck-Loose-Short-Sleeve-T-Shirt-p-494505280.html";
+    assert.equal(normalizeUrl(long), clean);
+    assert.equal(normalizeUrl(`${clean}?mallCode=2`), clean);
+    assert.equal(normalizeUrl(clean.replace(".html", "-cat-1738.html")), clean);
+  });
+
+  it("Temu: se reduce a goods_id y conserva el país", () => {
+    const shared =
+      "https://www.temu.com/ar/goods.html?_bg_fs=1&goods_id=607477772959026&share_img=https%3A%2F%2Fimg.kwcdn.com%2Fx.jpg&refer_share_id=abc&locale_override=9~es~ARS";
+    const clean = "https://www.temu.com/ar/goods.html?goods_id=607477772959026";
+    assert.equal(normalizeUrl(shared), clean);
+    assert.equal(normalizeUrl("https://www.temu.com/ar/camisa-larga-g-607477772959026.html?top_gallery_url=x"), clean);
+    assert.equal(normalizeUrl(clean), clean);
+  });
+
+  it("Shein y Temu: un enlace sin ID reconocible sigue la regla general (no se rompe)", () => {
+    assert.equal(normalizeUrl("https://www.temu.com/ar/"), "https://www.temu.com/ar");
+    assert.equal(normalizeUrl("https://arg.shein.com/"), "https://arg.shein.com/");
+  });
+
+  it("Shein: un enlace de recomendaciones con decenas de parámetros queda en slug + ID", () => {
+    const raw =
+      "https://arg.shein.com/Bonvoyette-Elegant-Women-s-Square-Neck-Shell-Pattern-Backless-Dress-Cover-Up-For-Vacation-p-580192397.html?imgRatio=3-4&detailBusinessFrom=0-1_580192397%7C0-2&src_identifier=on%3DCATEGORY_RECOMMEND_COMPONENT%60cn%3DCATEGORY_RECOMMEND_COMPONENT_1%60hz%3D-%60jc%3DitemPicking_003147526%60ps%3D2_2_3&src_module=all&src_tab_page_id=page_home1797284077671&mallCode=1&pageListType=4";
+    assert.equal(
+      normalizeUrl(raw),
+      "https://arg.shein.com/Bonvoyette-Elegant-Women-s-Square-Neck-Shell-Pattern-Backless-Dress-Cover-Up-For-Vacation-p-580192397.html",
+    );
+  });
 });

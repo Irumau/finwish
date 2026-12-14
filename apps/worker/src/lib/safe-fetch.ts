@@ -244,3 +244,31 @@ export async function fetchHtml(
 
   throw new FetchError("Demasiadas redirecciones", "http");
 }
+
+/**
+ * Valida un destino ANTES de dárselo a algo que lo visita por su cuenta (un navegador, un servicio
+ * externo): mismas reglas que `fetchHtml` (http/https, sin credenciales, puertos 80/443, sin hosts
+ * locales) y además resuelve el DNS y rechaza si apunta a una dirección privada o interna.
+ */
+export async function assertPublicUrl(rawUrl: string, allowPrivate: boolean): Promise<void> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new FetchError("URL inválida", "blocked");
+  }
+  assertAllowedUrl(url, allowPrivate);
+  if (allowPrivate) return;
+
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (net.isIP(host) !== 0) return; // IP escrita a mano: ya validada arriba
+  let addresses: dns.LookupAddress[];
+  try {
+    addresses = await dns.promises.lookup(host, { all: true });
+  } catch {
+    throw new FetchError(`No se pudo resolver ${host}`, "network");
+  }
+  if (addresses.some((a) => isBlockedAddress(a.address))) {
+    throw new FetchError("Destino bloqueado", "blocked");
+  }
+}

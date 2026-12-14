@@ -11,7 +11,9 @@
     "test": "tsx --test \"src/**/*.test.ts\"",
     "offers:smoke": "tsx src/offers/smoke.ts",
     "brightdata:try": "tsx src/offers/try-brightdata.ts",
-    "related:run": "tsx src/offers/run-related.ts"
+    "related:run": "tsx src/offers/run-related.ts",
+    "scrape:debug": "tsx src/scrapers/debug.ts",
+    "maintenance:run": "tsx src/jobs/run-maintenance.ts"
   },
   "dependencies": {
     "@finwish/database": "workspace:*",

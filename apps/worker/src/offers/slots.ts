@@ -16,9 +16,9 @@ export function buildProviderSlots(counters: CounterStore): ProviderSlot[] {
       provider: new BrightDataProvider({ apiKey: env.BRIGHTDATA_API_KEY, zone: env.BRIGHTDATA_SERP_ZONE }),
       policy: PAID_POLICY,
       chain: "global",
-      // 5.000 gratis al mes: se deja margen para no rozar el cupo (después empieza a cobrar si hay tarjeta)
+      // El cupo gratis (5.000/mes) es compartido con el desbloqueo de nivel 2: cada uno tiene su tope (ver env)
       budget: new SearchBudget("brightdata", counters, {
-        limit: 4500,
+        limit: env.BRIGHTDATA_SERP_MONTHLY_LIMIT,
         window: "month",
         hourlyLimit: 1000,
         softRatio: 0.8,

@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
-import { fetchHtml, type FetchHtmlOptions } from "../lib/safe-fetch";
+import { FetchError, fetchHtml, type FetchHtmlOptions } from "../lib/safe-fetch";
+import { isChallengeUrl } from "./blocked-page";
 
 /**
  * Nivel 1 del pipeline (TRD 2.2): descarga HTTP + Cheerio.
@@ -11,7 +12,7 @@ export type ScrapeData = {
   storeName?: string;
   price?: number;
   currency?: string;
-  source: "json-ld" | "opengraph" | "none";
+  source: "json-ld" | "opengraph" | "site" | "none";
 };
 
 // ---------- utilidades ----------
@@ -208,9 +209,9 @@ export function parseProductHtml(html: string, pageUrl: string): ScrapeData {
   }
   if (price !== undefined && currency === undefined) currency = currencyFromHost(hostname);
 
-  const storeName =
-    clean(meta('meta[property="og:site_name"]'), 100) ??
-    clean(hostname.replace(/^www\./, ""), 100);
+  // Algunos sitios declaran el nombre con un punto sobrante ("aliexpress."): se limpia, y si queda vacío se usa el dominio.
+  const siteName = clean(meta('meta[property="og:site_name"]')?.replace(/[.\s]+$/, ""), 100);
+  const storeName = siteName && siteName.length >= 2 ? siteName : clean(hostname.replace(/^www\./, ""), 100);
 
   return { title, imageUrl, storeName, price, currency, source };
 }
@@ -221,5 +222,7 @@ export const isComplete = (data: ScrapeData) =>
 
 export async function scrapeLevel1(url: string, options: FetchHtmlOptions): Promise<ScrapeData> {
   const { html, finalUrl } = await fetchHtml(url, options);
+  // Redirigido a una verificación anti-bot (Shein, Amazon...): se trata como bloqueo para que escale al nivel 2.
+  if (isChallengeUrl(finalUrl)) throw new FetchError("La tienda pidió una verificación anti-bot", "http", 403);
   return parseProductHtml(html, finalUrl);
 }

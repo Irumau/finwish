@@ -3,8 +3,13 @@
 import { env } from "./config/env";
 import { Worker } from "bullmq";
 import { QUEUE_NAMES, type RelatedProductsJobData, type UrlScrapeJobData } from "@finwish/shared-types";
+import type { Job } from "bullmq";
 import { queueConnection } from "./config/redis";
+import { processFxSync } from "./jobs/fx-sync.job";
+import { processPriceCheck } from "./jobs/price-check.job";
 import { processRelatedProducts } from "./jobs/related-products.job";
+import { maintenanceQueue, registerSchedulers } from "./queues/maintenance.queue";
+import { closeLevel2 } from "./scrapers/level2-slots";
 import { processUrlScrape } from "./jobs/url-scrape.job";
 
 const urlScrapeWorker = new Worker<UrlScrapeJobData>(
@@ -25,6 +30,27 @@ relatedProductsWorker.on("failed", (job, error) => {
 relatedProductsWorker.on("error", (error) => {
   console.error("[related]", error.message);
 });
+
+// Tareas programadas (revisión de precios, tasas de cambio): de a una, no compiten entre sí.
+const maintenanceWorker = new Worker(
+  QUEUE_NAMES.maintenance,
+  async (job: Job) => {
+    if (job.name === "price-check") return processPriceCheck();
+    if (job.name === "fx-sync") return processFxSync();
+    throw new Error(`Tarea desconocida: ${job.name}`);
+  },
+  { connection: queueConnection, concurrency: 1 },
+);
+maintenanceWorker.on("failed", (job, error) => {
+  console.warn(`[maintenance] ${job?.name} falló (intento ${job?.attemptsMade}/${job?.opts.attempts}): ${error.message}`);
+});
+maintenanceWorker.on("error", (error) => {
+  console.error("[maintenance]", error.message);
+});
+registerSchedulers().then(
+  () => console.log(`[worker] tareas programadas: price-check "${env.PRICE_CHECK_CRON}", fx-sync "${env.FX_SYNC_CRON}" (${env.SCHEDULE_TZ})`),
+  (error: Error) => console.error("[worker] no se pudieron registrar las tareas programadas:", error.message),
+);
 
 urlScrapeWorker.on("completed", (job) => {
   console.log(`[worker] ${job.id} completado`);
@@ -50,7 +76,8 @@ if (env.SCRAPER_ALLOW_PRIVATE_HOSTS) {
 
 async function shutdown(signal: string) {
   console.log(`[worker] ${signal} recibido, cerrando...`);
-  await Promise.all([urlScrapeWorker.close(), relatedProductsWorker.close()]); // termina los trabajos en curso antes de salir
+  await Promise.all([urlScrapeWorker.close(), relatedProductsWorker.close(), maintenanceWorker.close(), maintenanceQueue.close()]); // termina los trabajos en curso antes de salir
+  await closeLevel2(); // cierra el Chromium si se llegó a abrir
   process.exit(0);
 }
 process.on("SIGINT", () => void shutdown("SIGINT"));

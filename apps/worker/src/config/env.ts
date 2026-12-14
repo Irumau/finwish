@@ -32,6 +32,23 @@ export const env = {
     .split(",")
     .map((c) => c.trim().toUpperCase())
     .filter((c) => /^[A-Z]{2}$/.test(c)),
+  // Tareas programadas (formato cron de 5 campos, en la zona horaria SCHEDULE_TZ).
+  SCHEDULE_TZ: process.env.SCHEDULE_TZ ?? "America/Argentina/Buenos_Aires",
+  PRICE_CHECK_CRON: process.env.PRICE_CHECK_CRON ?? "0 6 * * *", // revisión diaria de precios
+  FX_SYNC_CRON: process.env.FX_SYNC_CRON ?? "0 */6 * * *", // tasas de cambio cada 6 horas
+  // Los re-chequeos se reparten al azar en esta ventana para no golpear una tienda de golpe.
+  PRICE_CHECK_SPREAD_MINUTES: positiveInt(process.env.PRICE_CHECK_SPREAD_MINUTES, 120),
+  // Scraping nivel 2 (tiendas con protección anti-robots). Playwright es gratis; el desbloqueo de
+  // Bright Data es de pago: comparte el cupo mensual de créditos con las búsquedas de ofertas.
+  LEVEL2_PLAYWRIGHT: process.env.LEVEL2_PLAYWRIGHT !== "false",
+  LEVEL2_MAX_CONCURRENT: positiveInt(process.env.LEVEL2_MAX_CONCURRENT, 2),
+  // El desbloqueo de pago se usa solo en productos NUEVOS; los re-chequeos diarios usan solo Playwright
+  // (salvo que se active esto: gastaría créditos todos los días por cada producto protegido).
+  LEVEL2_PAID_RECHECK: flag(process.env.LEVEL2_PAID_RECHECK),
+  BRIGHTDATA_UNLOCKER_ZONE: process.env.BRIGHTDATA_UNLOCKER_ZONE ?? "",
+  // Reparto del cupo gratis de 5.000 créditos/mes (búsquedas + desbloqueo): la suma debe quedar por debajo.
+  BRIGHTDATA_SERP_MONTHLY_LIMIT: positiveInt(process.env.BRIGHTDATA_SERP_MONTHLY_LIMIT, 3000),
+  BRIGHTDATA_UNLOCKER_MONTHLY_LIMIT: positiveInt(process.env.BRIGHTDATA_UNLOCKER_MONTHLY_LIMIT, 1500),
   // Trabajos de scraping en paralelo (TRD 2.3: 10 workers).
   SCRAPER_CONCURRENCY: positiveInt(process.env.SCRAPER_CONCURRENCY, 10),
   // SOLO PARA PRUEBAS LOCALES: permite scrapear localhost / IPs privadas (la tienda falsa

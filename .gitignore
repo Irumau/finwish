@@ -64,3 +64,5 @@ temp/
 *.7z
 *.mp4
 *.mov
+# HTML de páginas de tiendas guardado por scrape:debug (puede ser grande)
+apps/worker/debug-html/
