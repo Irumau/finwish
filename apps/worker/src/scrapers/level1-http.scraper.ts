@@ -213,7 +213,34 @@ export function parseProductHtml(html: string, pageUrl: string): ScrapeData {
   const siteName = clean(meta('meta[property="og:site_name"]')?.replace(/[.\s]+$/, ""), 100);
   const storeName = siteName && siteName.length >= 2 ? siteName : clean(hostname.replace(/^www\./, ""), 100);
 
+  // Sin precio, un título de login/captcha ("Temu | Iniciar sesión") o que es solo el nombre de la
+  // tienda ("Mercado Libre" en su pantalla de verificación) no describe el producto: se descarta
+  // para que no quede guardado en el producto global ni tape un dato mejor del nivel 2.
+  if (price === undefined && title !== undefined && isJunkTitle(title, hostname)) title = undefined;
+
   return { title, imageUrl, storeName, price, currency, source };
+}
+
+/** Títulos típicos de páginas de login, captcha o bloqueo (no de un producto). */
+const GENERIC_TITLE =
+  /(^|\|\s|-\s)(iniciar sesi[oó]n|inicia sesi[oó]n|ingresar|acceder|sign in|log ?in|just a moment|un momento|robot check|attention required|access denied|acceso denegado|verificaci[oó]n de seguridad|security check|captcha)(?![\p{L}\d])/iu;
+
+export function isGenericPageTitle(title: string): boolean {
+  return GENERIC_TITLE.test(title.trim());
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+
+/** ¿El título es solo el nombre de la tienda? ("Mercado Libre", "Temu", "Amazon.com") */
+function isBrandOnlyTitle(title: string, hostname: string): boolean {
+  const host = hostname.replace(/^www\./, "");
+  const brand = squash(host.split(".")[0] ?? "");
+  const normalized = squash(title);
+  return normalized.length >= 3 && (normalized === brand || normalized === squash(host));
+}
+
+function isJunkTitle(title: string, hostname: string): boolean {
+  return isGenericPageTitle(title) || isBrandOnlyTitle(title, hostname);
 }
 
 /** Éxito del nivel 1 = título, precio y moneda (TRD: sin ellos se escala al nivel 2). */

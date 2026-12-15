@@ -6,3 +6,4 @@ export * from './common.types';
 export * from './currency.types';
 export * from './queues.types';
 export * from './url';
+export * from './wishlist.views';

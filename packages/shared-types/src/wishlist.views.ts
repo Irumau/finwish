@@ -1,0 +1,90 @@
+import { z } from "zod";
+import {
+  SAVINGS_GOAL_STATUSES,
+  WISHLIST_PRIORITIES,
+  WISHLIST_STATUSES,
+} from "./wishlist.types";
+
+/**
+ * Lo que el API DEVUELVE para la wishlist (vistas de respuesta).
+ * El front las usa para validar en runtime lo que llega por la red y, con z.infer,
+ * obtener los tipos de TypeScript: una sola fuente de verdad para el contrato.
+ *
+ * Los importes llegan como TEXTO ("12500.50"): Postgres devuelve numeric como string
+ * para no perder precisión. Nunca se convierten a number para operar; se formatean para mostrar.
+ */
+const money = z.string();
+
+export const SCRAPE_STATUSES = ["PENDING", "COMPLETED", "FAILED", "NEEDS_MANUAL_INPUT"] as const;
+export const TRAFFIC_LIGHTS = ["GREEN", "YELLOW", "RED"] as const;
+export const PRICE_SOURCES = ["SCRAPED", "MANUAL"] as const;
+
+export const productViewSchema = z.object({
+  id: z.uuid(),
+  url: z.string(),
+  storeName: z.string().nullable(),
+  title: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  currentPrice: money.nullable(),
+  currency: z.string().nullable(),
+  scrapeStatus: z.enum(SCRAPE_STATUSES),
+});
+
+export const savingsGoalViewSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  targetAmount: money,
+  targetDate: z.string().nullable(),
+  status: z.enum(SAVINGS_GOAL_STATUSES),
+  saved: money,
+  remaining: money,
+  reached: z.boolean(),
+});
+
+export const manualDataViewSchema = z.object({
+  title: z.string().nullable(),
+  price: money,
+  currency: z.string(),
+});
+
+export const wishlistItemViewSchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  savingsGoalId: z.uuid().nullable(),
+  desiredPrice: money.nullable(),
+  priority: z.enum(WISHLIST_PRIORITIES),
+  status: z.enum(WISHLIST_STATUSES),
+  targetDate: z.string().nullable(),
+  notes: z.string().nullable(),
+  createdAt: z.string(),
+  product: productViewSchema,
+  goal: savingsGoalViewSchema.nullable(),
+  /** El producto no pudo leerse solo. Mostrar el formulario manual si además priceSource es null. */
+  needsManualInput: z.boolean(),
+  priceSource: z.enum(PRICE_SOURCES).nullable(),
+  manual: manualDataViewSchema.nullable(),
+  /** Precio efectivo convertido a la moneda base del usuario. */
+  priceInBaseCurrency: money.nullable(),
+  trafficLight: z.enum(TRAFFIC_LIGHTS).nullable(),
+});
+
+export const listWishlistItemsResponseSchema = z.object({
+  items: z.array(wishlistItemViewSchema),
+  limit: z.number(),
+  offset: z.number(),
+});
+
+/** Respuesta de PUT/DELETE manual-data y de PATCH de un ítem. */
+export const wishlistItemResponseSchema = z.object({ item: wishlistItemViewSchema });
+
+/** Respuesta de POST /wishlist/items (201 o 202 mientras el worker lee el producto). */
+export const addWishlistItemResponseSchema = z.object({
+  message: z.string(),
+  item: wishlistItemViewSchema,
+});
+
+export type ProductView = z.infer<typeof productViewSchema>;
+export type SavingsGoalView = z.infer<typeof savingsGoalViewSchema>;
+export type WishlistItemView = z.infer<typeof wishlistItemViewSchema>;
+export type TrafficLight = (typeof TRAFFIC_LIGHTS)[number];
+export type ListWishlistItemsResponse = z.infer<typeof listWishlistItemsResponseSchema>;

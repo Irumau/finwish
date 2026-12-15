@@ -1,6 +1,8 @@
 import * as cheerio from "cheerio";
 import { parsePriceText } from "../providers/price-text";
-import { parseProductHtml, type ScrapeData } from "./level1-http.scraper";
+import { isGenericPageTitle, parseProductHtml, type ScrapeData } from "./level1-http.scraper";
+
+export { isGenericPageTitle };
 
 type CheerioRoot = ReturnType<typeof cheerio.load>;
 type Extracted = Pick<ScrapeData, "title" | "imageUrl" | "storeName" | "price" | "currency"> & {
@@ -130,10 +132,3 @@ export function parseProductPage(html: string, pageUrl: string): ScrapeData {
   return data;
 }
 
-/** Títulos típicos de páginas de login, captcha o bloqueo (no de un producto). */
-const GENERIC_TITLE =
-  /(^|\|\s|-\s)(iniciar sesi[oó]n|inicia sesi[oó]n|ingresar|acceder|sign in|log ?in|just a moment|un momento|robot check|attention required|access denied|acceso denegado|verificaci[oó]n de seguridad|security check|captcha)(?![\p{L}\d])/iu;
-
-export function isGenericPageTitle(title: string): boolean {
-  return GENERIC_TITLE.test(title.trim());
-}

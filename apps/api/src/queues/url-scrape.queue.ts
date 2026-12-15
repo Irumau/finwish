@@ -32,3 +32,17 @@ export async function enqueueUrlScrape(productId: string) {
     { jobId: `scrape-${productId}`, priority: 1 },
   );
 }
+
+/**
+ * Reintento manual de un producto que quedó en NEEDS_MANUAL_INPUT/FAILED.
+ * Necesita un jobId distinto: el trabajo anterior sigue en Redis 1 hora (removeOnComplete) y,
+ * con el mismo id, BullMQ ignoraría el nuevo en silencio. El riesgo de duplicados lo cubre
+ * la ruta, que solo encola tras pasar el producto a PENDING con un UPDATE atómico.
+ */
+export async function enqueueUrlScrapeRetry(productId: string) {
+  await urlScrapeQueue.add(
+    "scrape",
+    { productId },
+    { jobId: `scrape-${productId}-retry-${Date.now()}`, priority: 1 },
+  );
+}

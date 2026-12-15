@@ -1,0 +1,40 @@
+import { useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Logo } from "./components/Logo";
+import { AuthPage } from "./features/auth/AuthPage";
+import { WishlistPage } from "./features/wishlist/WishlistPage";
+import { api } from "./services/api";
+import { useAuth } from "./store/auth";
+
+export default function App() {
+  const status = useAuth((s) => s.status);
+  const setSession = useAuth((s) => s.setSession);
+  const clear = useAuth((s) => s.clear);
+
+  // Al abrir o recargar: si hay cookie de refresh válida, se recupera la sesión sin pedir login.
+  // El cliente agrupa llamadas simultáneas de refresh, así que el doble efecto de StrictMode
+  // en desarrollo no gasta dos veces el token (que rota en cada uso).
+  useEffect(() => {
+    api.auth
+      .restoreSession()
+      .then((session) => (session ? setSession(session) : clear()))
+      .catch(() => clear());
+  }, [setSession, clear]);
+
+  if (status === "loading") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-bg" role="status" aria-label="Cargando">
+        <Logo size={44} />
+      </div>
+    );
+  }
+
+  const signedIn = status === "authenticated";
+  return (
+    <Routes>
+      <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <AuthPage />} />
+      <Route path="/" element={signedIn ? <WishlistPage /> : <Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

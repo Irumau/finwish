@@ -24,7 +24,7 @@
     "drizzle-orm": "latest",
     "ioredis": "latest",
     "pg": "latest",
-    "playwright": "latest"
+    "playwright": "1.66.0"
   },
   "devDependencies": {
     "@types/node": "latest",

@@ -1,0 +1,155 @@
+import { z } from "zod";
+import {
+  addWishlistItemResponseSchema,
+  listWishlistItemsResponseSchema,
+  loginResponseSchema,
+  userSchema,
+  wishlistItemResponseSchema,
+  type CreateUserInput,
+  type LoginUserInput,
+  type ManualProductDataInput,
+} from "@finwish/shared-types";
+import { ApiError } from "./errors";
+
+export interface ApiClientOptions {
+  /** Ej: "http://localhost:3000/api/v1" */
+  baseUrl: string;
+  /** El access token vive en memoria (store de la app), nunca en localStorage. */
+  getAccessToken: () => string | null;
+  onTokenRefreshed: (accessToken: string) => void;
+  /** El refresh falló: la sesión terminó y hay que volver al login. */
+  onSessionExpired: () => void;
+}
+
+const refreshResponseSchema = z.object({ accessToken: z.string() });
+const meResponseSchema = z.object({ user: userSchema });
+
+type RequestOptions = {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  /** false en login/registro: un 401 ahí significa "credenciales inválidas", no "token vencido". */
+  auth?: boolean;
+};
+
+export function createApiClient(options: ApiClientOptions) {
+  const { baseUrl } = options;
+
+  async function send(path: string, init: RequestOptions, token: string | null): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+      return await fetch(`${baseUrl}${path}`, {
+        method: init.method ?? "GET",
+        headers,
+        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        // Necesario para que el navegador envíe/reciba la cookie HttpOnly del refresh token.
+        credentials: "include",
+      });
+    } catch {
+      throw new ApiError(0, "No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.");
+    }
+  }
+
+  // Si varias peticiones reciben 401 a la vez, se hace UN solo refresh y todas esperan el mismo resultado.
+  let refreshing: Promise<string | null> | null = null;
+
+  function refreshAccessToken(): Promise<string | null> {
+    refreshing ??= (async () => {
+      try {
+        const res = await send("/auth/refresh", { method: "POST" }, null);
+        if (!res.ok) return null;
+        const { accessToken } = refreshResponseSchema.parse(await res.json());
+        options.onTokenRefreshed(accessToken);
+        return accessToken;
+      } catch {
+        return null;
+      } finally {
+        refreshing = null;
+      }
+    })();
+    return refreshing;
+  }
+
+  async function toApiError(res: Response): Promise<ApiError> {
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    const data = (body ?? {}) as { message?: unknown; details?: unknown };
+    const message =
+      typeof data.message === "string"
+        ? data.message
+        : res.status === 400
+          ? "Hay datos que no son válidos."
+          : "Algo salió mal. Intentá de nuevo en unos minutos.";
+    return new ApiError(res.status, message, data.details);
+  }
+
+  /** Hace la llamada, renueva el token si hace falta y devuelve la respuesta ya validada con Zod. */
+  async function request<T>(path: string, schema: z.ZodType<T>, init: RequestOptions = {}): Promise<T> {
+    const res = await execute(path, init);
+    if (!res.ok) throw await toApiError(res);
+    const json: unknown = await res.json();
+    const parsed = schema.safeParse(json);
+    if (!parsed.success) {
+      // El API respondió algo distinto de lo que el contrato dice: es un bug, no un error del usuario.
+      console.error("Respuesta inesperada del API en", path, parsed.error.issues);
+      throw new ApiError(500, "El servidor respondió algo inesperado.");
+    }
+    return parsed.data;
+  }
+
+  /** Para respuestas sin cuerpo (204). */
+  async function requestVoid(path: string, init: RequestOptions = {}): Promise<void> {
+    const res = await execute(path, init);
+    if (!res.ok) throw await toApiError(res);
+  }
+
+  async function execute(path: string, init: RequestOptions): Promise<Response> {
+    const useAuth = init.auth ?? true;
+    let res = await send(path, init, useAuth ? options.getAccessToken() : null);
+    if (res.status === 401 && useAuth) {
+      const fresh = await refreshAccessToken();
+      if (!fresh) {
+        options.onSessionExpired();
+        throw new ApiError(401, "Tu sesión expiró. Iniciá sesión de nuevo.");
+      }
+      res = await send(path, init, fresh);
+    }
+    return res;
+  }
+
+  return {
+    auth: {
+      login: (input: LoginUserInput) =>
+        request("/auth/login", loginResponseSchema, { method: "POST", body: input, auth: false }),
+      register: (input: CreateUserInput) =>
+        request("/auth/register", z.unknown(), { method: "POST", body: input, auth: false }),
+      logout: () => requestVoid("/auth/logout", { method: "POST", auth: false }),
+      /** Pide un access token nuevo con la cookie de refresh (al abrir la app o recargar). */
+      restoreSession: async () => {
+        const token = await refreshAccessToken();
+        if (!token) return null;
+        const { user } = await request("/users/me", meResponseSchema);
+        return { accessToken: token, user };
+      },
+    },
+    wishlist: {
+      list: () => request("/wishlist/items", listWishlistItemsResponseSchema),
+      add: (input: { url: string }) =>
+        request("/wishlist/items", addWishlistItemResponseSchema, { method: "POST", body: input }),
+      remove: (id: string) => requestVoid(`/wishlist/items/${id}`, { method: "DELETE" }),
+      setManualData: (id: string, input: ManualProductDataInput) =>
+        request(`/wishlist/items/${id}/manual-data`, wishlistItemResponseSchema, { method: "PUT", body: input }),
+      retryScrape: (id: string) =>
+        request(`/wishlist/items/${id}/retry-scrape`, wishlistItemResponseSchema, { method: "POST" }),
+      clearManualData: (id: string) =>
+        request(`/wishlist/items/${id}/manual-data`, wishlistItemResponseSchema, { method: "DELETE" }),
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

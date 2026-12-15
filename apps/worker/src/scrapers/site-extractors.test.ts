@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isGenericPageTitle, parseProductPage } from "./site-extractors";
+import { parseProductHtml } from "./level1-http.scraper";
 
 // OJO: este HTML es SINTÉTICO, armado con la estructura conocida de las páginas de Amazon.
 // No es una captura real; sirve para verificar la lógica. Si Amazon cambia su HTML, hay que
@@ -120,5 +121,34 @@ describe("títulos genéricos de login/bloqueo", () => {
     assert.equal(isGenericPageTitle("Temu | Iniciar sesión"), true);
     assert.equal(isGenericPageTitle("Amazon - Sign in"), true);
     assert.equal(isGenericPageTitle("Iniciar sesión"), true);
+  });
+});
+
+describe("nivel 1: títulos que no son del producto", () => {
+  const page = (title: string, extra = "") => `<html><head><title>${title}</title>${extra}</head><body></body></html>`;
+
+  it("descarta el título de login de Temu en el parser del nivel 1", () => {
+    const data = parseProductHtml(page("Temu | Iniciar sesión"), "https://www.temu.com/ar/goods.html?goods_id=1");
+    assert.equal(data.title, undefined);
+  });
+
+  it("descarta un título que es solo el nombre de la tienda (pantalla de verificación de Mercado Libre)", () => {
+    const data = parseProductHtml(page("Mercado Libre"), "https://www.mercadolibre.com.ar/gz/account-verification");
+    assert.equal(data.title, undefined);
+    assert.equal(parseProductHtml(page("Amazon.com"), "https://www.amazon.com/dp/B0").title, undefined);
+  });
+
+  it("conserva un título con el nombre de la tienda dentro de un producto real", () => {
+    const data = parseProductHtml(page("Monitor Gamer LG - Mercado Libre"), "https://www.mercadolibre.com.ar/p/MLA1");
+    assert.equal(data.title, "Monitor Gamer LG - Mercado Libre");
+  });
+
+  it("si la página trae precio, no se toca el título", () => {
+    const html = page(
+      "Temu",
+      `<meta property="product:price:amount" content="100"><meta property="product:price:currency" content="USD">`,
+    );
+    const data = parseProductHtml(html, "https://www.temu.com/ar/goods.html?goods_id=1");
+    assert.equal(data.title, "Temu");
   });
 });
