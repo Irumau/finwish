@@ -1,23 +1,51 @@
 import { useState } from "react";
 import type { WishlistItemView } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
-import { Button } from "../../components/ui";
+import { Button, LinkButton } from "../../components/ui";
+import { ProductImage } from "../../components/ProductImage";
+import { SegmentedProgress } from "../../components/SegmentedProgress";
 import { TrafficLightSticker } from "../../components/TrafficLightSticker";
-import { formatMoney, hostnameOf } from "../../lib/format";
+import { formatMoney, formatShortDate, hostnameOf } from "../../lib/format";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { useClearManualData, useRemoveItem, useRetryScrape } from "./hooks";
 
-export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseCurrency: string }) {
+/**
+ * Tarjeta de un deseo. Dos tamaños, como en el diseño:
+ *  - destacada: ancho completo, con foto grande, fecha de la meta y más detalle;
+ *  - compacta: va de a dos por fila en el celular.
+ */
+export function ItemCard({
+  item,
+  baseCurrency,
+  featured = false,
+}: {
+  item: WishlistItemView;
+  baseCurrency: string;
+  featured?: boolean;
+}) {
   const [editing, setEditing] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const clearManual = useClearManualData();
   const remove = useRemoveItem();
   const retry = useRetryScrape();
 
-  const { product } = item;
+  const { product, goal } = item;
   const isManual = item.priceSource === "MANUAL";
   const pending = product.scrapeStatus === "PENDING";
   const needsPrice = item.needsManualInput && item.priceSource === null;
+  const store = product.storeName ?? hostnameOf(product.url);
+  // Si el usuario cargó un título propio, manda sobre el que leyó el scraper.
+  const title = (isManual && item.manual?.title) || product.title || hostnameOf(product.url);
+
+  // Porcentaje solo para dibujar la barra; los importes se muestran tal cual llegan del API.
+  const percent = goal ? Math.min(100, Math.round((Number(goal.saved) / Number(goal.targetAmount)) * 100)) : null;
+
+  const priceNote = isManual
+    ? "Precio cargado por vos"
+    : product.currency && product.currency !== baseCurrency && product.currentPrice
+      ? `En la tienda: ${formatMoney(product.currentPrice, product.currency)}`
+      : null;
 
   const retryButton = (
     <Button variant="plain" disabled={retry.isPending} onClick={() => retry.mutate(item.id)}>
@@ -25,112 +53,74 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
     </Button>
   );
 
-  // Si el usuario cargó un título propio, manda sobre el que leyó el scraper.
-  const title = (isManual && item.manual?.title) || product.title || hostnameOf(product.url);
+  const priceBlock = item.priceInBaseCurrency ? (
+    <div className="flex flex-col gap-0.5">
+      <p className={`font-display font-extrabold leading-none text-ink ${featured ? "text-2xl" : "text-[19px]"}`}>
+        {formatMoney(item.priceInBaseCurrency, baseCurrency)}
+      </p>
+      {priceNote ? <p className="text-xs text-muted">{priceNote}</p> : null}
+    </div>
+  ) : pending ? (
+    <p role="status" className="text-sm font-semibold text-muted">
+      Leyendo el producto…
+    </p>
+  ) : (
+    <p className="text-sm font-semibold text-ink">Sin precio todavía</p>
+  );
 
-  // Porcentaje solo para dibujar la barra; los importes se muestran tal cual llegan del API.
-  const goal = item.goal;
-  const percent = goal
-    ? Math.min(100, Math.round((Number(goal.saved) / Number(goal.targetAmount)) * 100))
-    : null;
-
-  return (
-    <li className="rounded-card border-pop border-outline bg-surface p-4 shadow-pop">
-      <div className="flex gap-4">
-        <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-button border-pop border-outline bg-track">
-          {product.imageUrl ? (
-            <img src={product.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
-          ) : (
-            <img src="/brand/finwish-isotipo.svg" alt="" aria-hidden="true" className="h-10 w-10 opacity-60" />
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 font-display text-lg font-extrabold leading-tight text-ink">{title}</h3>
-          <a
-            href={product.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-sm font-semibold text-brand-link underline"
-          >
-            {product.storeName ?? hostnameOf(product.url)}
-          </a>
-
-          <div className="mt-2">
-            {item.priceInBaseCurrency ? (
-              <>
-                <p className="font-display text-2xl font-extrabold text-ink">
-                  {formatMoney(item.priceInBaseCurrency, baseCurrency)}
-                </p>
-                <p className="text-sm text-muted">
-                  {isManual
-                    ? "Precio cargado por vos"
-                    : product.currency && product.currency !== baseCurrency && product.currentPrice
-                      ? `Precio en la tienda: ${formatMoney(product.currentPrice, product.currency)}`
-                      : "Precio de la tienda"}
-                </p>
-              </>
-            ) : pending ? (
-              <p className="font-semibold text-muted" role="status">
-                Leyendo el producto…
-              </p>
-            ) : (
-              <p className="font-semibold text-ink">No pudimos leer el precio.</p>
-            )}
-          </div>
+  const goalBlock =
+    goal && percent !== null ? (
+      <div className="flex flex-col gap-1.5">
+        <SegmentedProgress percent={percent} small={!featured} label={`Ahorro de ${goal.name}`} />
+        <div className="flex justify-between gap-2 text-xs font-semibold text-muted">
+          <span>
+            {featured ? `${formatMoney(goal.saved, baseCurrency)} ahorrados · ${percent}%` : `${percent}% ahorrado`}
+          </span>
+          {featured && goal.targetDate ? (
+            <span className="shrink-0">Meta: {formatShortDate(goal.targetDate)}</span>
+          ) : null}
         </div>
       </div>
+    ) : featured && item.priceInBaseCurrency && !item.trafficLight ? (
+      <p className="text-sm text-muted">Vinculá una meta de ahorro para ver el semáforo.</p>
+    ) : null;
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {item.trafficLight ? <TrafficLightSticker light={item.trafficLight} /> : null}
-        {!item.trafficLight && item.priceInBaseCurrency && !goal ? (
-          <p className="text-sm text-muted">Vinculá una meta de ahorro para ver el semáforo.</p>
-        ) : null}
+  const notice =
+    needsPrice && !editing ? (
+      <div className="rounded-button border-pop border-dashed border-outline bg-track p-3">
+        <p className="text-sm font-semibold text-ink">No pudimos leer el precio automáticamente.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button onClick={() => setEditing(true)}>Cargar precio</Button>
+          {retryButton}
+        </div>
       </div>
+    ) : null;
 
-      {goal && percent !== null ? (
-        <div className="mt-4">
-          <div className="flex justify-between text-sm font-semibold text-ink">
-            <span>{goal.name}</span>
-            <span>
-              {formatMoney(goal.saved, baseCurrency)} de {formatMoney(goal.targetAmount, baseCurrency)}
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label={`Ahorro de ${goal.name}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="mt-1.5 h-3.5 overflow-hidden rounded-full border-pop border-outline bg-track"
-          >
-            <div className="h-full bg-brand-pink" style={{ width: `${percent}%` }} />
-          </div>
-        </div>
-      ) : null}
+  const retryError = retry.error ? (
+    <p role="alert" className="text-sm font-semibold text-ink">
+      {retry.error instanceof ApiError ? retry.error.message : "No se pudo reintentar la lectura."}
+    </p>
+  ) : null;
 
-      {needsPrice && !editing ? (
-        <div className="mt-4 rounded-button border-pop border-dashed border-outline bg-track p-3">
-          <p className="font-semibold text-ink">Esta tienda no nos deja leer el precio.</p>
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button onClick={() => setEditing(true)}>Cargar precio</Button>
-            {retryButton}
-          </div>
-        </div>
-      ) : null}
+  const form = editing ? (
+    <ManualPriceForm item={item} baseCurrency={baseCurrency} onDone={() => setEditing(false)} />
+  ) : null;
 
-      {retry.error ? (
-        <p role="alert" className="mt-3 font-semibold text-ink">
-          {retry.error instanceof ApiError ? retry.error.message : "No se pudo reintentar la lectura."}
-        </p>
-      ) : null}
-
-      {editing ? (
-        <ManualPriceForm item={item} baseCurrency={baseCurrency} onDone={() => setEditing(false)} />
-      ) : null}
-
-      {!editing ? (
-        <div className="mt-4 flex flex-wrap gap-3">
+  const options = !editing ? (
+    <>
+      <button
+        type="button"
+        aria-expanded={optionsOpen}
+        onClick={() => setOptionsOpen((open) => !open)}
+        className="inline-flex min-h-touch items-center self-start text-sm font-bold text-brand-link underline"
+      >
+        {optionsOpen ? "Ocultar opciones" : "Opciones"}
+      </button>
+      {optionsOpen ? (
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href={product.url} target="_blank" rel="noreferrer noopener">
+            Ver en la tienda
+          </LinkButton>
           {isManual ? (
             <>
               <Button variant="plain" onClick={() => setEditing(true)}>
@@ -158,6 +148,50 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
           )}
         </div>
       ) : null}
+    </>
+  ) : null;
+
+  const chip = item.trafficLight ? <TrafficLightSticker light={item.trafficLight} /> : null;
+
+  if (featured) {
+    return (
+      <li className="col-span-2 flex flex-col gap-3 rounded-card border-pop border-outline bg-surface p-3.5 shadow-pop">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-xs font-bold text-muted">{store}</span>
+          {chip}
+        </div>
+        <div className="flex items-center gap-3">
+          <ProductImage src={product.imageUrl} className="h-20 w-20 rounded-[16px]" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <h3 className="line-clamp-2 text-[15px] font-bold leading-tight text-ink">{title}</h3>
+            {priceBlock}
+          </div>
+        </div>
+        {goalBlock}
+        {notice}
+        {retryError}
+        {form}
+        {options}
+      </li>
+    );
+  }
+
+  return (
+    <li
+      className={`flex flex-col gap-1.5 rounded-[20px] border-pop border-outline bg-surface p-2.5 shadow-pop ${
+        editing ? "col-span-2 md:col-span-1" : ""
+      }`}
+    >
+      <ProductImage src={product.imageUrl} className="h-28 w-full rounded-[12px]" />
+      <span className="truncate text-[11px] font-bold text-muted">{store}</span>
+      <h3 className="line-clamp-2 text-sm font-bold leading-tight text-ink">{title}</h3>
+      {priceBlock}
+      {goalBlock}
+      {chip ? <div className="self-start">{chip}</div> : null}
+      {notice}
+      {retryError}
+      {form}
+      {options}
     </li>
   );
 }

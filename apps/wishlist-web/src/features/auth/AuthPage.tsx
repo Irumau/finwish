@@ -9,18 +9,11 @@ import {
 import { ApiError } from "@finwish/api-client";
 import { Button, Field, Select, TextInput } from "../../components/ui";
 import { Logo } from "../../components/Logo";
+import { COUNTRY_NAMES } from "../../lib/countries";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
 
 type Mode = "login" | "register";
-
-const COUNTRY_NAMES: Record<string, string> = {
-  US: "Estados Unidos",
-  ES: "España",
-  AR: "Argentina",
-  CO: "Colombia",
-  CL: "Chile",
-};
 
 // Los mensajes de Zod vienen en inglés; al usuario se le muestra un texto claro por campo.
 const FIELD_MESSAGES: Record<string, string> = {

@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { createWishlistItemSchema } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
-import { Button, TextInput } from "../../components/ui";
 import { useAddItem } from "./hooks";
 
-/** Pegás el enlace y listo: título, imagen y precio los busca el worker en segundo plano. */
+/**
+ * Campo de enlace dentro de la banda morada: píldora blanca con botón rosado.
+ * Los colores son fijos (no cambian con el tema) porque siempre van sobre la banda.
+ */
 export function AddItemForm() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -29,26 +31,46 @@ export function AddItemForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-2">
-      <label htmlFor="add-url" className="font-semibold text-white">
-        Enlace del producto
-      </label>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <TextInput
+      <div className="flex h-14 items-center gap-2 rounded-[18px] border-pop border-[#1B1033] bg-white pl-4 pr-1.5 shadow-[4px_4px_0_#1B1033]">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#5B2BD1"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="shrink-0"
+        >
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        </svg>
+        <label htmlFor="add-url" className="sr-only">
+          Pegar enlace de producto
+        </label>
+        <input
           id="add-url"
           type="url"
           inputMode="url"
+          autoComplete="off"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://www.mercadolibre.com.ar/…"
+          placeholder="Pegá un enlace y lo guardo"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "add-url-error" : undefined}
+          className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-[#1B1033] placeholder:text-[#4A3F66]"
         />
-        <Button type="submit" disabled={add.isPending} className="shrink-0">
-          {add.isPending ? "Agregando…" : "Agregar"}
-        </Button>
+        <button
+          type="submit"
+          disabled={add.isPending}
+          className="h-11 shrink-0 rounded-[12px] border-pop border-[#1B1033] bg-[#FF6FB5] px-4 text-sm font-bold text-[#1B1033] disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px]"
+        >
+          {add.isPending ? "Añadiendo…" : "Añadir"}
+        </button>
       </div>
       {error ? (
-        <p id="add-url-error" role="alert" className="rounded-chip bg-surface px-3 py-1.5 text-sm font-semibold text-ink">
+        <p id="add-url-error" role="alert" className="rounded-chip bg-white px-3 py-1.5 text-sm font-semibold text-[#1B1033]">
           {error}
         </p>
       ) : null}

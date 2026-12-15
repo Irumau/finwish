@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+} from "react";
 
 /** Piezas mínimas del estilo Pop: borde grueso, sombra dura y "presionado" al hacer clic. */
 const base =
@@ -15,6 +21,11 @@ export function Button({
     danger: "bg-semaphore-red text-on-pink shadow-pop-sm",
   }[variant];
   return <button type="button" className={`${base} ${styles} ${className}`} {...props} />;
+}
+
+/** Enlace con aspecto de botón (por ejemplo "Ver en la tienda"). */
+export function LinkButton({ className = "", ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return <a className={`${base} bg-surface text-ink shadow-pop-sm ${className}`} {...props} />;
 }
 
 const field =
