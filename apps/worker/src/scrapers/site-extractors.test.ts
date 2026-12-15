@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseProductPage } from "./site-extractors";
+import { isGenericPageTitle, parseProductPage } from "./site-extractors";
 
 // OJO: este HTML es SINTÉTICO, armado con la estructura conocida de las páginas de Amazon.
 // No es una captura real; sirve para verificar la lógica. Si Amazon cambia su HTML, hay que
@@ -89,5 +89,36 @@ describe("parseProductPage: AliExpress", () => {
       <script type="application/ld+json">{"@type":"Product","name":"Gafas","offers":{"@type":"Offer","priceCurrency":"ARS","price":"13617."}}</script></head></html>`;
     const d = parseProductPage(html, "https://es.aliexpress.com/item/1005013716800843.html");
     assert.deepEqual([d.storeName, d.price, d.currency], ["AliExpress", 13617, "ARS"]);
+  });
+});
+
+describe("títulos genéricos de login/bloqueo", () => {
+  const page = (title: string, extra = "") => `<html><head><title>${title}</title>${extra}</head><body></body></html>`;
+
+  it("descarta 'Temu | Iniciar sesión' cuando no hay precio", () => {
+    const data = parseProductPage(page("Temu | Iniciar sesión"), "https://www.temu.com/ar/goods.html?goods_id=1");
+    assert.equal(data.title, undefined);
+  });
+
+  it("descarta títulos de captcha/bloqueo sin precio", () => {
+    for (const t of ["Robot Check", "Just a moment...", "Access Denied", "Sign in"]) {
+      assert.equal(parseProductPage(page(t), "https://example.com/p/1").title, undefined, t);
+    }
+  });
+
+  it("conserva el título de un producto real", () => {
+    const data = parseProductPage(page("Zapatillas Running Hombre"), "https://example.com/p/1");
+    assert.equal(data.title, "Zapatillas Running Hombre");
+  });
+
+  it("no confunde productos cuyo nombre contiene 'login' u otras palabras sueltas", () => {
+    assert.equal(isGenericPageTitle("Teclado Logitech MX Keys"), false);
+    assert.equal(isGenericPageTitle("Cable de acceso remoto USB"), false);
+  });
+
+  it("detecta variantes con separador", () => {
+    assert.equal(isGenericPageTitle("Temu | Iniciar sesión"), true);
+    assert.equal(isGenericPageTitle("Amazon - Sign in"), true);
+    assert.equal(isGenericPageTitle("Iniciar sesión"), true);
   });
 });

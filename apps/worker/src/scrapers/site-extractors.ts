@@ -121,5 +121,19 @@ export function applySiteExtractors(data: ScrapeData, html: string, pageUrl: str
 
 /** Parser completo de una página ya descargada: genérico (JSON-LD / OpenGraph) + reglas por tienda. */
 export function parseProductPage(html: string, pageUrl: string): ScrapeData {
-  return applySiteExtractors(parseProductHtml(html, pageUrl), html, pageUrl);
+  const data = applySiteExtractors(parseProductHtml(html, pageUrl), html, pageUrl);
+  // Sin precio y con título de pantalla de acceso/verificación ("Temu | Iniciar sesión"):
+  // ese título no es del producto y quedaría en el producto global. Se descarta.
+  if (data.price === undefined && data.title !== undefined && isGenericPageTitle(data.title)) {
+    return { ...data, title: undefined };
+  }
+  return data;
+}
+
+/** Títulos típicos de páginas de login, captcha o bloqueo (no de un producto). */
+const GENERIC_TITLE =
+  /(^|\|\s|-\s)(iniciar sesi[oó]n|inicia sesi[oó]n|ingresar|acceder|sign in|log ?in|just a moment|un momento|robot check|attention required|access denied|acceso denegado|verificaci[oó]n de seguridad|security check|captcha)(?![\p{L}\d])/iu;
+
+export function isGenericPageTitle(title: string): boolean {
+  return GENERIC_TITLE.test(title.trim());
 }

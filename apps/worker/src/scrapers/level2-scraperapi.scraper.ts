@@ -8,6 +8,10 @@ type Options = {
   apiKey: string;
   endpoint?: string;
   fetchFn?: typeof fetch; // inyectable para pruebas
+  /** Ejecuta el JavaScript de la página (10 créditos en vez de 1; necesario para tiendas que dibujan el precio con JS). */
+  render?: boolean;
+  /** Proxies premium (10 créditos; 25 junto con render). Para tiendas con protección fuerte. */
+  premium?: boolean;
 };
 
 /**
@@ -35,6 +39,8 @@ export class ScraperApiScraper implements Level2Scraper {
     const request = new URL(this.endpoint);
     request.searchParams.set("api_key", this.options.apiKey);
     request.searchParams.set("url", url);
+    if (this.options.render) request.searchParams.set("render", "true");
+    if (this.options.premium) request.searchParams.set("premium", "true");
 
     let response: Response;
     try {

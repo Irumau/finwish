@@ -5,7 +5,8 @@
  *
  * - Nivel 1 (HTTP) y Playwright corren siempre (Playwright salvo --no-playwright; es gratis).
  * - --unlocker usa Bright Data Web Unlocker: GASTA 1 crédito del cupo compartido.
- * - --scraperapi usa ScraperAPI: GASTA créditos (Amazon = 5).
+ * - --scraperapi usa ScraperAPI: GASTA créditos (Amazon = 5). Con --render ejecuta el JS de la página (10) y con
+ *   --premium usa proxies premium (10; 25 juntos).
  * - --save guarda el HTML en apps/worker/debug-html/ (git-ignorado) para escribir extractores.
  * Nunca imprime la clave de Bright Data.
  */
@@ -61,7 +62,7 @@ function save(label: string, html: string, text?: string) {
 
 async function main() {
   if (!url) {
-    console.error("Uso: scrape:debug <url> [--save] [--unlocker] [--scraperapi] [--no-playwright] [--raw]  (o define SCRAPE_URL)");
+    console.error("Uso: scrape:debug <url> [--save] [--unlocker] [--scraperapi [--render] [--premium]] [--no-playwright] [--raw]  (o define SCRAPE_URL)");
     process.exitCode = 1;
     return;
   }
@@ -107,9 +108,9 @@ async function main() {
     if (!env.SCRAPERAPI_KEY) {
       console.log("\n=== ScraperAPI ===\nfalta SCRAPERAPI_KEY en el .env");
     } else {
-      console.log("\n(ScraperAPI: esto gasta créditos; un pedido a Amazon cuesta 5)");
+      console.log(`\n(ScraperAPI: esto gasta créditos. Amazon = 5; --render = 10; --premium = 10; ambos = 25${flag("render") || flag("premium") ? " | modo: " + [flag("render") && "render", flag("premium") && "premium"].filter(Boolean).join("+") : ""})`);
       try {
-        const r = await new ScraperApiScraper({ apiKey: env.SCRAPERAPI_KEY }).fetchRaw(url, AbortSignal.timeout(70_000));
+        const r = await new ScraperApiScraper({ apiKey: env.SCRAPERAPI_KEY, render: flag("render"), premium: flag("premium") }).fetchRaw(url, AbortSignal.timeout(70_000));
         report("ScraperAPI", r.html, url, r.status);
         save("scraperapi", r.html);
       } catch (e) {

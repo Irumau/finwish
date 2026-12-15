@@ -26,6 +26,18 @@ describe("ScraperApiScraper", () => {
     assert.equal(requested[0]!.searchParams.get("api_key"), KEY);
     assert.equal(requested[0]!.searchParams.get("url"), url);
   });
+  it("render y premium se piden solo si se activan", async () => {
+    const plain = scraper(() => new Response(productHtml));
+    await plain.s.scrape(url, signal);
+    assert.equal(plain.requested[0]!.searchParams.has("render"), false);
+    assert.equal(plain.requested[0]!.searchParams.has("premium"), false);
+
+    const requested: URL[] = [];
+    const fetchFn = (async (input: URL) => { requested.push(input); return new Response(productHtml); }) as unknown as typeof fetch;
+    await new ScraperApiScraper({ apiKey: KEY, fetchFn, render: true, premium: true }).scrape(url, signal);
+    assert.equal(requested[0]!.searchParams.get("render"), "true");
+    assert.equal(requested[0]!.searchParams.get("premium"), "true");
+  });
   it("un error HTTP lanza sin incluir la clave ni la URL del pedido", async () => {
     const { s } = scraper(() => new Response("x", { status: 500 }));
     await assert.rejects(() => s.scrape(url, signal), (e: Error) => e.message.includes("500") && !e.message.includes(KEY));
