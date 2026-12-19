@@ -2,6 +2,9 @@ import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Logo } from "./components/Logo";
 import { AuthPage } from "./features/auth/AuthPage";
+import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
+import { VerifyEmailPage } from "./features/auth/VerifyEmailPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { WishlistPage } from "./features/wishlist/WishlistPage";
 import { api } from "./services/api";
@@ -34,6 +37,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <AuthPage />} />
+      <Route path="/verificar" element={signedIn ? <Navigate to="/" replace /> : <VerifyEmailPage />} />
+      <Route path="/olvide-mi-contrasena" element={signedIn ? <Navigate to="/" replace /> : <ForgotPasswordPage />} />
+      <Route path="/nueva-contrasena" element={signedIn ? <Navigate to="/" replace /> : <ResetPasswordPage />} />
       <Route path="/" element={signedIn ? <WishlistPage /> : <Navigate to="/login" replace />} />
       <Route path="/perfil" element={signedIn ? <ProfilePage /> : <Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />

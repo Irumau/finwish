@@ -7,6 +7,8 @@ import {
   wishlistItemResponseSchema,
   type CreateUserInput,
   type LoginUserInput,
+  type ResetPasswordInput,
+  type VerifyEmailInput,
   type ManualProductDataInput,
 } from "@finwish/shared-types";
 import { ApiError } from "./errors";
@@ -23,6 +25,7 @@ export interface ApiClientOptions {
 
 const refreshResponseSchema = z.object({ accessToken: z.string() });
 const meResponseSchema = z.object({ user: userSchema });
+const messageResponseSchema = z.object({ message: z.string() });
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -78,14 +81,14 @@ export function createApiClient(options: ApiClientOptions) {
     } catch {
       body = null;
     }
-    const data = (body ?? {}) as { message?: unknown; details?: unknown };
+    const data = (body ?? {}) as { message?: unknown; details?: unknown; code?: unknown };
     const message =
       typeof data.message === "string"
         ? data.message
         : res.status === 400
           ? "Hay datos que no son válidos."
           : "Algo salió mal. Intentá de nuevo en unos minutos.";
-    return new ApiError(res.status, message, data.details);
+    return new ApiError(res.status, message, data.details, typeof data.code === "string" ? data.code : undefined);
   }
 
   /** Hace la llamada, renueva el token si hace falta y devuelve la respuesta ya validada con Zod. */
@@ -128,6 +131,17 @@ export function createApiClient(options: ApiClientOptions) {
         request("/auth/login", loginResponseSchema, { method: "POST", body: input, auth: false }),
       register: (input: CreateUserInput) =>
         request("/auth/register", z.unknown(), { method: "POST", body: input, auth: false }),
+      /** Confirma el correo con el código de 6 dígitos que llegó por mail. */
+      verifyEmail: (input: VerifyEmailInput) =>
+        request("/auth/verify-email", messageResponseSchema, { method: "POST", body: input, auth: false }),
+      /** Pide otro código. El API responde igual exista o no la cuenta. */
+      resendVerification: (email: string) =>
+        request("/auth/resend-verification", messageResponseSchema, { method: "POST", body: { email }, auth: false }),
+      /** "Olvidé mi contraseña": manda un código al correo (misma respuesta exista o no la cuenta). */
+      forgotPassword: (email: string) =>
+        request("/auth/forgot-password", messageResponseSchema, { method: "POST", body: { email }, auth: false }),
+      resetPassword: (input: ResetPasswordInput) =>
+        request("/auth/reset-password", messageResponseSchema, { method: "POST", body: input, auth: false }),
       logout: () => requestVoid("/auth/logout", { method: "POST", auth: false }),
       /** Pide un access token nuevo con la cookie de refresh (al abrir la app o recargar). */
       restoreSession: async () => {

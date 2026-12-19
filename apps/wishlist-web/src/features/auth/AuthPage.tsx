@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  EMAIL_NOT_VERIFIED,
   SUPPORTED_CURRENCIES,
   SUPPORTED_COUNTRIES,
   createUserSchema,
   loginUserSchema,
 } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
+import { Notice } from "../../components/AuthShell";
+import { PasswordInput } from "../../components/PasswordInput";
 import { Button, Field, Select, TextInput } from "../../components/ui";
 import { AuthHero } from "./AuthHero";
 import { COUNTRY_NAMES } from "../../lib/countries";
@@ -26,9 +29,11 @@ const FIELD_MESSAGES: Record<string, string> = {
 export function AuthPage() {
   const navigate = useNavigate();
   const setSession = useAuth((s) => s.setSession);
+  // Al volver de verificar el correo o de cambiar la contraseña llegan el correo y un aviso.
+  const arrived = useLocation().state as { email?: string; notice?: string } | null;
   const [mode, setMode] = useState<Mode>("login");
   const [values, setValues] = useState({
-    email: "",
+    email: arrived?.email ?? "",
     password: "",
     firstName: "",
     lastName: "",
@@ -38,13 +43,14 @@ export function AuthPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState<string | null>(arrived?.notice ?? null);
 
   const set = (key: keyof typeof values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
+    setNotice(null);
     setFieldErrors({});
 
     // El mismo schema que usa el API valida el formulario antes de enviar nada.
@@ -67,6 +73,9 @@ export function AuthPage() {
     try {
       if (mode === "register") {
         await api.auth.register(createUserSchema.parse(values));
+        // La cuenta nace sin verificar: el código ya viajó por correo, falta ingresarlo.
+        navigate("/verificar", { state: { email: values.email.trim().toLowerCase() } });
+        return;
       }
       const session = await api.auth.login(
         loginUserSchema.parse({ email: values.email, password: values.password }),
@@ -74,6 +83,11 @@ export function AuthPage() {
       setSession({ accessToken: session.accessToken, user: session.user });
       navigate("/", { replace: true });
     } catch (e) {
+      if (e instanceof ApiError && e.code === EMAIL_NOT_VERIFIED) {
+        // Contraseña correcta pero correo sin confirmar: se pide un código nuevo y se sigue en la verificación.
+        navigate("/verificar", { state: { email: values.email.trim().toLowerCase(), autoSend: true } });
+        return;
+      }
       setFormError(e instanceof ApiError ? e.message : "No se pudo completar la acción.");
     } finally {
       setBusy(false);
@@ -158,26 +172,14 @@ export function AuthPage() {
             </Field>
 
             <Field label="Contraseña" htmlFor="password" error={err("password")}>
-              <div className="relative">
-                <TextInput
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  value={values.password}
-                  onChange={(e) => set("password")(e.target.value)}
-                  aria-invalid={invalid("password")}
-                  aria-describedby={described("password")}
-                  className="pr-24"
-                />
-                <button
-                  type="button"
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  className="absolute right-1.5 top-1/2 inline-flex min-h-touch -translate-y-1/2 items-center rounded-chip px-3 text-sm font-bold text-brand-link"
-                >
-                  {showPassword ? "Ocultar" : "Mostrar"}
-                </button>
-              </div>
+              <PasswordInput
+                id="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                value={values.password}
+                onChange={(e) => set("password")(e.target.value)}
+                aria-invalid={invalid("password")}
+                aria-describedby={described("password")}
+              />
             </Field>
 
             {mode === "register" ? (
@@ -203,10 +205,18 @@ export function AuthPage() {
               </div>
             ) : null}
 
+            {notice ? <Notice tone="ok">{notice}</Notice> : null}
+
             {formError ? (
               <p role="alert" className="rounded-chip border-pop border-outline bg-semaphore-red px-3 py-2 font-semibold text-on-pink">
                 {formError}
               </p>
+            ) : null}
+
+            {mode === "login" ? (
+              <Link to="/olvide-mi-contrasena" className="-my-1 inline-flex min-h-touch items-center self-start font-bold text-brand-link">
+                ¿Olvidaste tu contraseña?
+              </Link>
             ) : null}
 
             <Button type="submit" disabled={busy} className="min-h-[52px] w-full text-base">
