@@ -31,7 +31,7 @@ export function AddItemForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-2">
-      <div className="flex h-14 items-center gap-2 rounded-[18px] border-pop border-[#1B1033] bg-white pl-4 pr-1.5 shadow-[4px_4px_0_#1B1033]">
+      <div className="flex h-14 items-center gap-2 rounded-button border-pop border-[#1B1033] bg-white pl-4 pr-1.5 shadow-[4px_4px_0_#1B1033]">
         <svg
           width="20"
           height="20"
@@ -64,7 +64,7 @@ export function AddItemForm() {
         <button
           type="submit"
           disabled={add.isPending}
-          className="h-11 shrink-0 rounded-[12px] border-pop border-[#1B1033] bg-[#FF6FB5] px-4 text-sm font-bold text-[#1B1033] disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px]"
+          className="h-11 shrink-0 rounded-chip border-pop border-[#1B1033] bg-[#FF6FB5] px-4 text-sm font-bold text-[#1B1033] transition-[filter] disabled:opacity-60 enabled:hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px]"
         >
           {add.isPending ? "Añadiendo…" : "Añadir"}
         </button>

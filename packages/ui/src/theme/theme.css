@@ -38,6 +38,9 @@
   --radius-band: 36px;
   --border-width: 2px;
   --shadow-offset: 4px 4px 0;
+
+  /* Controles nativos (menú de los desplegables, barras de scroll) en claro u oscuro según el tema. */
+  color-scheme: light;
 }
 
 :root[data-theme='dark'] {
@@ -52,6 +55,7 @@
   --color-purple: #a78bfa;
   --color-link: #d3c4ff;
   --color-navbg: #1a1030;
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -67,7 +71,14 @@
     --color-purple: #a78bfa;
     --color-link: #d3c4ff;
     --color-navbg: #1a1030;
+    color-scheme: dark;
   }
+}
+
+/* Las opciones de un desplegable usan los colores del tema. */
+select option {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 }
 
 body {

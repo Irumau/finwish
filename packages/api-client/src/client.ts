@@ -3,6 +3,7 @@ import {
   addWishlistItemResponseSchema,
   listWishlistItemsResponseSchema,
   loginResponseSchema,
+  ratesResponseSchema,
   userSchema,
   wishlistItemResponseSchema,
   type CreateUserInput,
@@ -152,6 +153,10 @@ export function createApiClient(options: ApiClientOptions) {
         const { user } = await request("/users/me", meResponseSchema);
         return { accessToken: token, user };
       },
+    },
+    currency: {
+      /** Tasas de cambio (base USD) para mostrar precios en otra moneda. */
+      rates: () => request("/currency/rates", ratesResponseSchema),
     },
     users: {
       /** Cambia nombre, país o moneda del usuario autenticado. */

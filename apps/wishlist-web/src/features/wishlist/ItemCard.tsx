@@ -8,6 +8,7 @@ import { TrafficLightSticker } from "../../components/TrafficLightSticker";
 import { formatMoney, formatShortDate, hostnameOf } from "../../lib/format";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { useClearManualData, useRemoveItem, useRetryScrape } from "./hooks";
+import { useDisplayMoney } from "./useDisplayMoney";
 
 /**
  * Tarjeta de un deseo. Dos tamaños, como en el diseño:
@@ -29,6 +30,7 @@ export function ItemCard({
   const clearManual = useClearManualData();
   const remove = useRemoveItem();
   const retry = useRetryScrape();
+  const money = useDisplayMoney(baseCurrency);
 
   const { product, goal } = item;
   const isManual = item.priceSource === "MANUAL";
@@ -56,7 +58,7 @@ export function ItemCard({
   const priceBlock = item.priceInBaseCurrency ? (
     <div className="flex flex-col gap-0.5">
       <p className={`font-display font-extrabold leading-none text-ink ${featured ? "text-2xl" : "text-[19px]"}`}>
-        {formatMoney(item.priceInBaseCurrency, baseCurrency)}
+        {money.format(item.priceInBaseCurrency)}
       </p>
       {priceNote ? <p className="text-xs text-muted">{priceNote}</p> : null}
     </div>
@@ -74,7 +76,7 @@ export function ItemCard({
         <SegmentedProgress percent={percent} small={!featured} label={`Ahorro de ${goal.name}`} />
         <div className="flex justify-between gap-2 text-xs font-semibold text-muted">
           <span>
-            {featured ? `${formatMoney(goal.saved, baseCurrency)} ahorrados · ${percent}%` : `${percent}% ahorrado`}
+            {featured ? `${money.format(goal.saved)} ahorrados · ${percent}%` : `${percent}% ahorrado`}
           </span>
           {featured && goal.targetDate ? (
             <span className="shrink-0">Meta: {formatShortDate(goal.targetDate)}</span>
@@ -161,7 +163,7 @@ export function ItemCard({
           {chip}
         </div>
         <div className="flex items-center gap-3">
-          <ProductImage src={product.imageUrl} className="h-20 w-20 rounded-[16px]" />
+          <ProductImage src={product.imageUrl} className="h-20 w-20 rounded-button" />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h3 className="line-clamp-2 text-[15px] font-bold leading-tight text-ink">{title}</h3>
             {priceBlock}
@@ -178,12 +180,12 @@ export function ItemCard({
 
   return (
     <li
-      className={`flex flex-col gap-1.5 rounded-[20px] border-pop border-outline bg-surface p-2.5 shadow-pop ${
+      className={`flex flex-col gap-1.5 rounded-card border-pop border-outline bg-surface p-2.5 shadow-pop ${
         editing ? "col-span-2 md:col-span-1" : ""
       }`}
     >
-      <ProductImage src={product.imageUrl} className="h-28 w-full rounded-[12px]" />
-      <span className="truncate text-[11px] font-bold text-muted">{store}</span>
+      <ProductImage src={product.imageUrl} className="h-28 w-full rounded-chip" />
+      <span className="truncate text-xs font-bold text-muted">{store}</span>
       <h3 className="line-clamp-2 text-sm font-bold leading-tight text-ink">{title}</h3>
       {priceBlock}
       {goalBlock}

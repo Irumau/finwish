@@ -10,3 +10,15 @@ export const convertQuerySchema = z.object({
 });
 
 export type ConvertQuery = z.infer<typeof convertQuerySchema>;
+
+/** Respuesta de GET /currency/rates: cuántas unidades de cada moneda equivalen a 1 USD. */
+export const ratesResponseSchema = z.object({
+  base: z.literal("USD"),
+  rates: z.record(z.string(), z.number()),
+  updatedAt: z.string(),
+  /** true = el proveedor falló y se usan las últimas tasas buenas guardadas. */
+  stale: z.boolean(),
+  /** Atribución exigida por el proveedor de tasas. */
+  source: z.string(),
+});
+export type RatesResponse = z.infer<typeof ratesResponseSchema>;

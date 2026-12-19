@@ -51,8 +51,8 @@ export function BottomNav() {
           to={item.to}
           end
           className={({ isActive }) =>
-            `flex h-14 min-w-[96px] flex-col items-center justify-center gap-0.5 rounded-[16px] border-pop text-[11px] font-bold ${
-              isActive ? "border-outline bg-brand-pink text-on-pink" : "border-transparent text-muted"
+            `flex h-14 min-w-[96px] flex-col items-center justify-center gap-0.5 rounded-button border-pop text-[11px] font-bold ${
+              isActive ? "border-outline bg-brand-pink text-on-pink" : "hover-soft border-transparent text-muted"
             }`
           }
         >

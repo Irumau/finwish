@@ -3,6 +3,7 @@ import type { WishlistItemView } from "@finwish/shared-types";
 import { AppShell } from "../../components/AppShell";
 import { useAuth } from "../../store/auth";
 import { AddItemForm } from "./AddItemForm";
+import { CurrencyViewer } from "./CurrencyViewer";
 import { ItemCard } from "./ItemCard";
 import { useWishlistItems } from "./hooks";
 
@@ -37,9 +38,9 @@ export function WishlistPage() {
 
   return (
     <AppShell>
-      <header className="relative overflow-hidden rounded-b-band bg-band px-5 pb-6 pt-6 text-white md:pb-8">
+      <header className="relative overflow-hidden rounded-b-band bg-band pb-6 pt-6 text-white md:pb-8">
         <div aria-hidden="true" className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-band-accent" />
-        <div className="relative mx-auto flex max-w-5xl flex-col gap-3.5">
+        <div className="relative mx-auto flex max-w-5xl flex-col gap-3.5 px-5">
           <div>
             <h1 className="font-display text-[28px] font-extrabold leading-tight">Mis deseos</h1>
             <p className="text-[13px] font-semibold text-band-text">
@@ -68,6 +69,7 @@ export function WishlistPage() {
           </div>
         ) : (
           <>
+            <CurrencyViewer baseCurrency={user.currencyCode} />
             <h2 className="sr-only">Tus productos</h2>
             <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
               {featured ? <ItemCard item={featured} baseCurrency={user.currencyCode} featured /> : null}

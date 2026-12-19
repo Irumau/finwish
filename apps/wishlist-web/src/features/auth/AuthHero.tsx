@@ -25,10 +25,10 @@ export function AuthHero() {
 
         <div
           aria-hidden="true"
-          className="w-60 -rotate-2 self-start rounded-[20px] border-2 border-[#1B1033] bg-white p-3 text-[#1B1033] shadow-[4px_4px_0_#1B1033]"
+          className="w-60 -rotate-2 self-start rounded-card border-2 border-[#1B1033] bg-white p-3 text-[#1B1033] shadow-[4px_4px_0_#1B1033]"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border-2 border-[#1B1033] bg-[#EFE7FF] text-[#5B2BD1]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-chip border-2 border-[#1B1033] bg-[#EFE7FF] text-[#5B2BD1]">
               <svg
                 width="24"
                 height="24"
@@ -57,7 +57,7 @@ export function AuthHero() {
               />
             ))}
           </div>
-          <span className="mt-3 inline-flex h-[26px] items-center gap-1 rounded-[10px] border-2 border-[#1B1033] bg-[#FFE08A] px-2 text-[11px] font-bold">
+          <span className="mt-3 inline-flex h-[26px] items-center gap-1 rounded-chip border-2 border-[#1B1033] bg-[#FFE08A] px-2 text-[11px] font-bold">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
               <circle cx="12" cy="12" r="9" />
               <path d="M12 7v5l3 2" />

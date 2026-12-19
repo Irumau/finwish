@@ -107,8 +107,8 @@ export function AuthPage() {
         setFieldErrors({});
         setFormError(null);
       }}
-      className={`min-h-[44px] rounded-[12px] border-pop text-sm font-bold ${
-        mode === target ? "border-outline bg-brand-pink text-on-pink" : "border-transparent text-muted"
+      className={`min-h-[44px] rounded-chip border-pop text-sm font-bold ${
+        mode === target ? "border-outline bg-brand-pink text-on-pink" : "hover-soft border-transparent text-muted"
       }`}
     >
       {label}
@@ -121,7 +121,7 @@ export function AuthPage() {
 
       <main className="px-5 pb-10 md:flex md:items-center md:justify-center md:p-10">
         <div className="relative mx-auto -mt-10 w-full max-w-md rounded-card border-pop border-outline bg-surface p-5 shadow-pop md:mt-0">
-          <div role="group" aria-label="Acceso" className="grid grid-cols-2 gap-1 rounded-[16px] border-pop border-outline bg-track p-1">
+          <div role="group" aria-label="Acceso" className="grid grid-cols-2 gap-1 rounded-button border-pop border-outline bg-track p-1">
             {tab("login", "Entrar")}
             {tab("register", "Crear cuenta")}
           </div>

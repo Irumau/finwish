@@ -33,6 +33,21 @@ html {
   }
 }
 
+/*
+ * Efecto al pasar el mouse (solo dispositivos con puntero: en el celular un "hover" se queda pegado tras tocar).
+ * El botón se levanta 1 px y su sombra crece; al presionar manda el estado "presionado" de Tailwind.
+ */
+@media (hover: hover) {
+  .pop-lift:not(:disabled):not(:active):hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--color-shadow);
+  }
+  .hover-soft:hover {
+    background-color: var(--color-track);
+    color: var(--color-ink);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: 0.01ms !important;

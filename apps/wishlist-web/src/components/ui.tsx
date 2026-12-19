@@ -8,7 +8,7 @@ import type {
 
 /** Piezas mínimas del estilo Pop: borde grueso, sombra dura y "presionado" al hacer clic. */
 const base =
-  "inline-flex min-h-touch items-center justify-center gap-2 rounded-button border-pop border-outline px-4 font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none";
+  "pop-lift inline-flex min-h-touch items-center justify-center gap-2 rounded-button border-pop border-outline px-4 font-bold transition-[transform,box-shadow] disabled:cursor-not-allowed disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none";
 
 export function Button({
   variant = "primary",
@@ -35,8 +35,27 @@ export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTML
   return <input className={`${field} ${className}`} {...props} />;
 }
 
-export function Select({ className = "", ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={`${field} ${className}`} {...props} />;
+/**
+ * Desplegable con el estilo de la app: se quita el aspecto nativo del navegador (la flecha gris/blanca) y se dibuja
+ * una flecha propia sobre un recuadro del color de la pista (`track`), que cambia con el tema claro/oscuro.
+ * El menú de opciones lo sigue dibujando el navegador, pero con los colores del tema (ver `color-scheme` en theme.css).
+ */
+export function Select({ className = "", children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="relative">
+      <select className={`${field} cursor-pointer appearance-none pr-12 disabled:cursor-not-allowed disabled:opacity-60 ${className}`} {...props}>
+        {children}
+      </select>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-chip bg-track text-ink"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </span>
+    </div>
+  );
 }
 
 /** Etiqueta + control + mensaje de error asociado (para lectores de pantalla). */

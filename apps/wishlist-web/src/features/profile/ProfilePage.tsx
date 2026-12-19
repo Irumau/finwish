@@ -68,9 +68,9 @@ export function ProfilePage() {
 
   return (
     <AppShell>
-      <header className="relative overflow-hidden rounded-b-band bg-band px-5 pb-6 pt-6 text-white">
+      <header className="relative overflow-hidden rounded-b-band bg-band pb-6 pt-6 text-white">
         <div aria-hidden="true" className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-band-accent" />
-        <div className="relative mx-auto max-w-5xl">
+        <div className="relative mx-auto max-w-md px-5">
           <h1 className="font-display text-[28px] font-extrabold leading-tight">Perfil</h1>
           <p className="text-[13px] font-semibold text-band-text">
             {user.firstName} {user.lastName}
