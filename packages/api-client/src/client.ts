@@ -8,6 +8,7 @@ import {
   type CreateUserInput,
   type LoginUserInput,
   type ResetPasswordInput,
+  type UpdateProfileInput,
   type VerifyEmailInput,
   type ManualProductDataInput,
 } from "@finwish/shared-types";
@@ -25,6 +26,7 @@ export interface ApiClientOptions {
 
 const refreshResponseSchema = z.object({ accessToken: z.string() });
 const meResponseSchema = z.object({ user: userSchema });
+const updateUserResponseSchema = z.object({ message: z.string(), user: userSchema });
 const messageResponseSchema = z.object({ message: z.string() });
 
 type RequestOptions = {
@@ -150,6 +152,11 @@ export function createApiClient(options: ApiClientOptions) {
         const { user } = await request("/users/me", meResponseSchema);
         return { accessToken: token, user };
       },
+    },
+    users: {
+      /** Cambia nombre, país o moneda del usuario autenticado. */
+      update: (input: UpdateProfileInput) =>
+        request("/users/me", updateUserResponseSchema, { method: "PATCH", body: input }),
     },
     wishlist: {
       list: () => request("/wishlist/items", listWishlistItemsResponseSchema),

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { db, users } from "@finwish/database";
+import { budgets, db, financialRecords, savingsGoals, users } from "@finwish/database";
 import { eq } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import { toPublicUser } from "./users.mapper";
@@ -156,6 +156,27 @@ export default async function userRoutes(app: FastifyInstance) {
         return reply.code(400).send({ details: result.error.issues });
 
       const userId = request.user.sub;
+
+      // La moneda base es la unidad de los montos ya guardados (registros, presupuestos, metas):
+      // cambiarla con datos cargados los dejaría mezclados, sin convertir. Se bloquea en ese caso.
+      if (result.data.currencyCode) {
+        const [current] = await db
+          .select({ currencyCode: users.currencyCode })
+          .from(users)
+          .where(eq(users.id, userId));
+        if (!current) return reply.code(404).send({ message: "Usuario no encontrado" });
+
+        if (current.currencyCode !== result.data.currencyCode) {
+          const [record] = await db.select({ id: financialRecords.id }).from(financialRecords).where(eq(financialRecords.userId, userId)).limit(1);
+          const [budget] = await db.select({ id: budgets.id }).from(budgets).where(eq(budgets.userId, userId)).limit(1);
+          const [goal] = await db.select({ id: savingsGoals.id }).from(savingsGoals).where(eq(savingsGoals.userId, userId)).limit(1);
+          if (record || budget || goal) {
+            return reply.code(409).send({
+              message: `No se puede cambiar la moneda porque ya tenés registros, presupuestos o metas guardados en ${current.currencyCode}. Tus montos no se convierten solos.`,
+            });
+          }
+        }
+      }
 
       const [updates] = await db
         .update(users)
