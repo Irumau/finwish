@@ -57,5 +57,15 @@ export const env = {
   SCRAPER_CONCURRENCY: positiveInt(process.env.SCRAPER_CONCURRENCY, 10),
   // SOLO PARA PRUEBAS LOCALES: permite scrapear localhost / IPs privadas (la tienda falsa
   // de los scripts de prueba). En producción se ignora aunque esté definida.
+  // Correo saliente (SMTP). En desarrollo apunta a Mailpit (docker compose), que atrapa los mails sin enviarlos.
+  // Usuario y contraseña SMTP, si el proveedor los pide, van SOLO en el .env real.
+  SMTP_HOST: process.env.SMTP_HOST ?? "localhost",
+  SMTP_PORT: positiveInt(process.env.SMTP_PORT, 1025),
+  SMTP_SECURE: flag(process.env.SMTP_SECURE), // true = TLS directo (puerto 465); false = STARTTLS si el servidor lo ofrece
+  SMTP_USER: process.env.SMTP_USER ?? "",
+  SMTP_PASS: process.env.SMTP_PASS ?? "",
+  MAIL_FROM: process.env.MAIL_FROM ?? "FinWish <no-reply@finwish.local>",
+  // Dirección pública de la web (botón "Abrir FinWish" de los correos).
+  WEB_URL: process.env.WEB_URL ?? "http://localhost:5174",
   SCRAPER_ALLOW_PRIVATE_HOSTS: !isProduction && flag(process.env.SCRAPER_ALLOW_PRIVATE_HOSTS),
 };

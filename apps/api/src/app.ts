@@ -16,6 +16,7 @@ import { redis } from "./config/redis";
 import healthRoutes from "./modules/health/health.routes";
 import userRoutes from "./modules/users/users.routes";
 import authRoutes from "./modules/auth/auth.routes";
+import emailAuthRoutes from "./modules/auth/email-auth.routes";
 import financeRoutes from "./modules/finance/finance.routes";
 import budgetRoutes from "./modules/finance/budget.routes";
 import savingGoalsRoutes from "./modules/wishlist/savings-goals.routes";
@@ -91,6 +92,7 @@ export function buildApp() {
   app.register(healthRoutes, { prefix });
   app.register(userRoutes, { prefix });
   app.register(authRoutes, { prefix });
+  app.register(emailAuthRoutes, { prefix });
   app.register(financeRoutes, {prefix});
   app.register(budgetRoutes, {prefix});
   app.register(savingGoalsRoutes, {prefix});

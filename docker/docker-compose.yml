@@ -19,6 +19,15 @@ services:
     volumes:
       - redis_data:/data
 
+  # Bandeja de correo de PRUEBA: atrapa los mails que manda el worker, no envía nada a Internet.
+  # Se ven en http://localhost:8025 (SMTP en el puerto 1025).
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
 volumes:
   postgres_data:
   redis_data:

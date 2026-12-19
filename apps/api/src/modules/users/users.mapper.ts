@@ -6,6 +6,7 @@ import { userSchema } from "@finwish/shared-types";
 export function toPublicUser(user: UserRow) {
   return userSchema.parse({
     ...user,
+    emailVerified: user.emailVerifiedAt != null,
     createdAt: user.createdAt?.toISOString() ?? null,
     updatedAt: user.updatedAt?.toISOString() ?? null,
   });

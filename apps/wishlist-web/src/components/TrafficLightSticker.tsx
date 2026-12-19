@@ -29,11 +29,12 @@ export function TrafficLightSticker({ light }: { light: TrafficLight }) {
   const { text, bg, icon } = CONFIG[light];
   return (
     <span
-      className={`inline-flex h-[26px] items-center gap-1 whitespace-nowrap rounded-chip border-pop border-outline px-2 text-[11px] font-bold text-on-pink ${bg}`}
+      className={`inline-flex min-h-[26px] max-w-full items-center gap-1 rounded-chip border-pop border-outline px-2 py-0.5 text-[11px] font-bold leading-tight text-on-pink ${bg}`}
     >
       <svg
         width="12"
         height="12"
+        className="shrink-0"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

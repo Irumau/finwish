@@ -52,6 +52,26 @@ export const loginUserSchema = z.object({
   password: currentPasswordField,
 });
 
+// Código de un solo uso que llega por correo: 6 dígitos.
+export const otpCodeField = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, "El código tiene 6 dígitos");
+
+export const verifyEmailSchema = z.object({ email: emailField, code: otpCodeField });
+export const resendVerificationSchema = z.object({ email: emailField });
+export const forgotPasswordSchema = z.object({ email: emailField });
+export const resetPasswordSchema = z.object({
+  email: emailField,
+  code: otpCodeField,
+  newPassword: passwordField,
+});
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+/** Código de error que devuelve el login (403) cuando la contraseña es correcta pero el correo no está verificado. */
+export const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
 export const changePasswordSchema = z.object({
   currentPassword: currentPasswordField,
   newPassword: passwordField,
@@ -66,6 +86,7 @@ export const userSchema = createUserSchema
   .omit({ password: true })
   .extend({
     id: z.uuid(),
+    emailVerified: z.boolean(),
     createdAt: z.iso.datetime().nullable(),
     updatedAt: z.iso.datetime().nullable(),
   })

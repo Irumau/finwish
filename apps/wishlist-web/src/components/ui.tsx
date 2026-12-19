@@ -31,12 +31,12 @@ export function LinkButton({ className = "", ...props }: AnchorHTMLAttributes<HT
 const field =
   "min-h-touch w-full rounded-button border-pop border-outline bg-surface px-3 text-ink placeholder:text-muted aria-[invalid=true]:border-semaphore-red";
 
-export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={field} {...props} />;
+export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={`${field} ${className}`} {...props} />;
 }
 
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={field} {...props} />;
+export function Select({ className = "", ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={`${field} ${className}`} {...props} />;
 }
 
 /** Etiqueta + control + mensaje de error asociado (para lectores de pantalla). */

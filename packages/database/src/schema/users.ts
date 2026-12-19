@@ -16,6 +16,8 @@ export const users = pgTable(
     // Moneda base (ISO 4217) y país (ISO 3166): definen conversiones y tiendas prioritarias.
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
     countryCode: varchar('country_code', { length: 2 }).notNull().default('US'),
+    // null = el correo todavía no se verificó con el código. Sin verificar no se puede iniciar sesión.
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
   },

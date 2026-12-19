@@ -23,11 +23,13 @@
     "cheerio": "latest",
     "drizzle-orm": "latest",
     "ioredis": "latest",
+    "nodemailer": "latest",
     "pg": "latest",
     "playwright": "1.66.0"
   },
   "devDependencies": {
     "@types/node": "latest",
+    "@types/nodemailer": "latest",
     "@types/pg": "latest",
     "tsup": "latest",
     "tsx": "latest",

@@ -11,6 +11,7 @@ import {
 } from "@finwish/shared-types";
 import argon2 from "argon2";
 import { revokeAllUserTokens } from "../auth/tokens.service";
+import { sendVerificationCode } from "../auth/verification.service";
 
 export default async function userRoutes(app: FastifyInstance) {
   // Devuelve el usuario autenticado (identificado por su access token).
@@ -73,11 +74,15 @@ export default async function userRoutes(app: FastifyInstance) {
           .update(users)
           .set({
             email: newEmail,
+            emailVerifiedAt: null, // el correo nuevo hay que confirmarlo con un código
             updatedAt: new Date(),
           })
           .where(eq(users.id, userId));
 
         await revokeAllUserTokens(userId);
+        await sendVerificationCode({ email: newEmail, firstName: user.firstName }).catch((error: Error) => {
+          console.error("[users] no se pudo encolar el correo de verificación:", error.message);
+        });
         return reply.code(204).send();
       } catch (error) {
         if (isUniqueViolation(error)) {

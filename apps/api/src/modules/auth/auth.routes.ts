@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { db, users } from "@finwish/database";
 import { eq } from "drizzle-orm";
-import { createUserSchema, loginUserSchema } from "@finwish/shared-types";
+import { EMAIL_NOT_VERIFIED, createUserSchema, loginUserSchema } from "@finwish/shared-types";
 import argon2 from "argon2";
 
 import {
@@ -16,6 +16,7 @@ import {
 } from "./tokens.service";
 import { toPublicUser } from "../users/users.mapper";
 import { isUniqueViolation } from "../../lib/db-errors";
+import { sendVerificationCode } from "./verification.service";
 import {
   clearFailedLogins,
   isLoginBlocked,
@@ -59,6 +60,11 @@ export default async function authRoutes(app: FastifyInstance) {
         if (!newUser) throw new Error("No se pudo crear el usuario");
 
         const userResponse = toPublicUser(newUser);
+
+        // El código le llega por correo. Si el envío fallara, la cuenta igual queda creada y puede pedir otro.
+        await sendVerificationCode(newUser).catch((error: Error) => {
+          console.error("[auth] no se pudo encolar el correo de verificación:", error.message);
+        });
 
         return reply.code(201).send({
           message: "Usuario registrado exitosamente",
@@ -113,6 +119,15 @@ export default async function authRoutes(app: FastifyInstance) {
       if (!passwordMatches) {
         await registerFailedLogin(email);
         return reply.code(401).send({ message: "Credenciales inválidas" });
+      }
+
+      // Contraseña correcta pero correo sin confirmar: no se abre sesión. (Se avisa recién ahora para no
+      // revelar a un desconocido si el correo existe.)
+      if (!user.emailVerifiedAt) {
+        return reply.code(403).send({
+          code: EMAIL_NOT_VERIFIED,
+          message: "Falta verificar tu correo. Ingresá el código que te enviamos.",
+        });
       }
 
       const userResponse = toPublicUser(user);

@@ -2,9 +2,10 @@
 // (como la conexión a la base) lean process.env.
 import { env } from "./config/env";
 import { Worker } from "bullmq";
-import { QUEUE_NAMES, type RelatedProductsJobData, type UrlScrapeJobData } from "@finwish/shared-types";
+import { QUEUE_NAMES, type EmailJobData, type RelatedProductsJobData, type UrlScrapeJobData } from "@finwish/shared-types";
 import type { Job } from "bullmq";
 import { queueConnection } from "./config/redis";
+import { processEmail } from "./jobs/email.job";
 import { processFxSync } from "./jobs/fx-sync.job";
 import { processPriceCheck } from "./jobs/price-check.job";
 import { processRelatedProducts } from "./jobs/related-products.job";
@@ -29,6 +30,19 @@ relatedProductsWorker.on("failed", (job, error) => {
 });
 relatedProductsWorker.on("error", (error) => {
   console.error("[related]", error.message);
+});
+
+// Correos (verificación, recuperación de contraseña): son livianos y los espera una persona.
+const emailWorker = new Worker<EmailJobData>(QUEUE_NAMES.email, (job) => processEmail(job), {
+  connection: queueConnection,
+  concurrency: 3,
+});
+emailWorker.on("failed", (job, error) => {
+  // Solo el tipo y el error: nunca el contenido del trabajo (lleva el código).
+  console.warn(`[email] ${job?.name} falló (intento ${job?.attemptsMade}/${job?.opts.attempts}): ${error.message}`);
+});
+emailWorker.on("error", (error) => {
+  console.error("[email]", error.message);
 });
 
 // Tareas programadas (revisión de precios, tasas de cambio): de a una, no compiten entre sí.
@@ -76,7 +90,7 @@ if (env.SCRAPER_ALLOW_PRIVATE_HOSTS) {
 
 async function shutdown(signal: string) {
   console.log(`[worker] ${signal} recibido, cerrando...`);
-  await Promise.all([urlScrapeWorker.close(), relatedProductsWorker.close(), maintenanceWorker.close(), maintenanceQueue.close()]); // termina los trabajos en curso antes de salir
+  await Promise.all([urlScrapeWorker.close(), relatedProductsWorker.close(), emailWorker.close(), maintenanceWorker.close(), maintenanceQueue.close()]); // termina los trabajos en curso antes de salir
   await closeLevel2(); // cierra el Chromium si se llegó a abrir
   process.exit(0);
 }
