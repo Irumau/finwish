@@ -1,15 +1,23 @@
 import { z } from "zod";
 import {
+  addContributionResponseSchema,
   addWishlistItemResponseSchema,
+  createSavingsGoalResponseSchema,
+  listContributionsResponseSchema,
+  savingsGoalResponseSchema,
   listWishlistItemsResponseSchema,
   loginResponseSchema,
   ratesResponseSchema,
   userSchema,
   wishlistItemResponseSchema,
+  type CreateContributionInput,
+  type CreateSavingsGoalInput,
   type CreateUserInput,
   type LoginUserInput,
   type ResetPasswordInput,
   type UpdateProfileInput,
+  type UpdateSavingsGoalInput,
+  type UpdateWishlistItemInput,
   type VerifyEmailInput,
   type ManualProductDataInput,
 } from "@finwish/shared-types";
@@ -163,11 +171,28 @@ export function createApiClient(options: ApiClientOptions) {
       update: (input: UpdateProfileInput) =>
         request("/users/me", updateUserResponseSchema, { method: "PATCH", body: input }),
     },
+    goals: {
+      create: (input: CreateSavingsGoalInput) =>
+        request("/wishlist/savings-goals", createSavingsGoalResponseSchema, { method: "POST", body: input }),
+      update: (id: string, input: UpdateSavingsGoalInput) =>
+        request(`/wishlist/savings-goals/${id}`, savingsGoalResponseSchema, { method: "PATCH", body: input }),
+      /** Borra la meta y todos sus aportes. El ítem vinculado se conserva. */
+      remove: (id: string) => requestVoid(`/wishlist/savings-goals/${id}`, { method: "DELETE" }),
+      contributions: (id: string) =>
+        request(`/wishlist/savings-goals/${id}/contributions?limit=100`, listContributionsResponseSchema),
+      addContribution: (id: string, input: CreateContributionInput) =>
+        request(`/wishlist/savings-goals/${id}/contributions`, addContributionResponseSchema, { method: "POST", body: input }),
+      removeContribution: (goalId: string, contributionId: string) =>
+        requestVoid(`/wishlist/savings-goals/${goalId}/contributions/${contributionId}`, { method: "DELETE" }),
+    },
     wishlist: {
       list: () => request("/wishlist/items", listWishlistItemsResponseSchema),
       add: (input: { url: string }) =>
         request("/wishlist/items", addWishlistItemResponseSchema, { method: "POST", body: input }),
       remove: (id: string) => requestVoid(`/wishlist/items/${id}`, { method: "DELETE" }),
+      /** Cambia datos del ítem; con `savingsGoalId` vincula o (con null) desvincula su meta de ahorro. */
+      update: (id: string, input: UpdateWishlistItemInput) =>
+        request(`/wishlist/items/${id}`, wishlistItemResponseSchema, { method: "PATCH", body: input }),
       setManualData: (id: string, input: ManualProductDataInput) =>
         request(`/wishlist/items/${id}/manual-data`, wishlistItemResponseSchema, { method: "PUT", body: input }),
       retryScrape: (id: string) =>

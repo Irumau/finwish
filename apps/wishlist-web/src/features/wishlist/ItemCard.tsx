@@ -6,6 +6,7 @@ import { ProductImage } from "../../components/ProductImage";
 import { SegmentedProgress } from "../../components/SegmentedProgress";
 import { TrafficLightSticker } from "../../components/TrafficLightSticker";
 import { formatMoney, formatShortDate, hostnameOf } from "../../lib/format";
+import { GoalSection, RemoveGoalButton } from "./GoalSection";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { useClearManualData, useRemoveItem, useRetryScrape } from "./hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
@@ -27,6 +28,8 @@ export function ItemCard({
   const [editing, setEditing] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  // Los formularios de meta necesitan ancho: en el celular la tarjeta compacta ocupa la fila entera mientras se usan.
+  const [goalOpen, setGoalOpen] = useState(false);
   const clearManual = useClearManualData();
   const remove = useRemoveItem();
   const retry = useRetryScrape();
@@ -83,9 +86,9 @@ export function ItemCard({
           ) : null}
         </div>
       </div>
-    ) : featured && item.priceInBaseCurrency && !item.trafficLight ? (
-      <p className="text-sm text-muted">Vinculá una meta de ahorro para ver el semáforo.</p>
     ) : null;
+
+  const goalActions = !editing ? <GoalSection item={item} baseCurrency={baseCurrency} onOpenChange={setGoalOpen} /> : null;
 
   const notice =
     needsPrice && !editing ? (
@@ -134,6 +137,7 @@ export function ItemCard({
               {item.needsManualInput && !pending ? retryButton : null}
             </>
           ) : null}
+          {goal ? <RemoveGoalButton goalId={goal.id} /> : null}
           {confirmingRemove ? (
             <>
               <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>
@@ -170,6 +174,7 @@ export function ItemCard({
           </div>
         </div>
         {goalBlock}
+        {goalActions}
         {notice}
         {retryError}
         {form}
@@ -181,7 +186,7 @@ export function ItemCard({
   return (
     <li
       className={`flex flex-col gap-1.5 rounded-card border-pop border-outline bg-surface p-2.5 shadow-pop ${
-        editing ? "col-span-2 md:col-span-1" : ""
+        editing || goalOpen ? "col-span-2 md:col-span-1" : ""
       }`}
     >
       <ProductImage src={product.imageUrl} className="h-28 w-full rounded-chip" />
@@ -189,6 +194,7 @@ export function ItemCard({
       <h3 className="line-clamp-2 text-sm font-bold leading-tight text-ink">{title}</h3>
       {priceBlock}
       {goalBlock}
+      {goalActions}
       {chip ? <div className="self-start">{chip}</div> : null}
       {notice}
       {retryError}

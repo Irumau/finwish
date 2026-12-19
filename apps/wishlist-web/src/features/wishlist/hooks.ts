@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ManualProductDataInput } from "@finwish/shared-types";
 import { api } from "../../services/api";
 
-const itemsKey = ["wishlist", "items"] as const;
+export const itemsKey = ["wishlist", "items"] as const;
 
 /**
  * Lista de ítems. El tipo del resultado sale del schema Zod que valida la respuesta

@@ -88,3 +88,41 @@ export type SavingsGoalView = z.infer<typeof savingsGoalViewSchema>;
 export type WishlistItemView = z.infer<typeof wishlistItemViewSchema>;
 export type TrafficLight = (typeof TRAFFIC_LIGHTS)[number];
 export type ListWishlistItemsResponse = z.infer<typeof listWishlistItemsResponseSchema>;
+
+/** Un aporte a una meta de ahorro (anotación virtual: no mueve dinero real). */
+export const contributionViewSchema = z.object({
+  id: z.uuid(),
+  savingsGoalId: z.uuid(),
+  amount: money,
+  contributionDate: z.string().nullable(),
+  notes: z.string().nullable(),
+  financialRecordId: z.uuid().nullable(),
+});
+
+export const listContributionsResponseSchema = z.object({
+  contributions: z.array(contributionViewSchema),
+  limit: z.number(),
+  offset: z.number(),
+});
+
+/** POST /wishlist/savings-goals: la meta recién creada (todavía sin progreso). */
+export const createSavingsGoalResponseSchema = z.object({
+  goal: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    targetAmount: money,
+    targetDate: z.string().nullable(),
+    status: z.enum(SAVINGS_GOAL_STATUSES),
+  }),
+});
+
+/** PATCH de una meta: devuelve la meta con su progreso. */
+export const savingsGoalResponseSchema = z.object({ goal: savingsGoalViewSchema });
+
+/** POST de un aporte: el aporte y la meta con el progreso ya actualizado. */
+export const addContributionResponseSchema = z.object({
+  contribution: contributionViewSchema,
+  goal: savingsGoalViewSchema,
+});
+
+export type ContributionView = z.infer<typeof contributionViewSchema>;
