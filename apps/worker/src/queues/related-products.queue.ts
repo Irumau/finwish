@@ -21,11 +21,20 @@ relatedProductsQueue.on("error", (error) => {
   console.error("[queue:related-products]", error.message);
 });
 
-/** Encola la búsqueda de ofertas. Mismo jobId por producto = no se duplica mientras hay uno pendiente. */
+/**
+ * Encola la búsqueda de ofertas. Mismo jobId por producto = no se duplica mientras hay uno esperando o en curso.
+ * BullMQ ignora en silencio un `add` con un jobId que ya existe (aunque el trabajo ya haya terminado o fallado),
+ * así que un trabajo anterior terminado se borra antes de crear el nuevo. (Igual que en la copia de la API.)
+ */
 export async function enqueueRelatedProducts(productId: string, recentlyViewed = true) {
-  await relatedProductsQueue.add(
-    "related",
-    { productId, recentlyViewed },
-    { jobId: `related-${productId}`, priority: 5 },
-  );
+  const jobId = `related-${productId}`;
+
+  const previous = await relatedProductsQueue.getJob(jobId);
+  if (previous) {
+    const state = await previous.getState();
+    if (state !== "completed" && state !== "failed") return;
+    await previous.remove().catch(() => undefined);
+  }
+
+  await relatedProductsQueue.add("related", { productId, recentlyViewed }, { jobId, priority: 5 });
 }

@@ -65,7 +65,7 @@ export async function computeRelatedOffers(args: {
       stats,
     ).slice(0, limit);
     console.log(
-      `[related] ${country}: proveedores ${results.map((r) => `${r.providerId}=${r.source}/${r.offers.length}`).join(", ")} · ` +
+      `[related] ${country}: proveedores ${results.map((r) => `${r.providerId}=${r.source}/${r.offers.length} (${r.reason})`).join(", ")} · ` +
         `descartadas: misma tienda ${stats.sameStore}, sin tasa ${stats.noPrice}, fuera de ±40 % ${stats.outOfRange}, ` +
         `otro producto ${stats.otherProduct} · quedaron ${ranked.length}`,
     );

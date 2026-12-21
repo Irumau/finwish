@@ -73,18 +73,28 @@ export function useRetryScrape() {
   });
 }
 
-const MAX_OFFER_POLLS = 6;
+export const MAX_OFFER_POLLS = 6;
 
 /**
  * Alternativas más baratas de un ítem. Al pedirlas, el API puede mandar al worker a buscarlas (`refreshing`):
- * en ese caso se vuelve a preguntar cada 5 s, hasta 6 veces, para no insistir si la búsqueda no encuentra nada.
+ * en ese caso se vuelve a preguntar cada 5 s, hasta MAX_OFFER_POLLS veces. Pasado ese límite se deja de esperar
+ * (si no hay resultados, el API sigue diciendo `refreshing` en cada consulta y la espera sería eterna).
+ * `searchAgain` borra lo consultado y arranca de cero, con el contador de intentos en 0.
  */
 export function useOffers(itemId: string) {
-  return useQuery({
-    queryKey: ["wishlist", "offers", itemId],
+  const queryClient = useQueryClient();
+  const queryKey = ["wishlist", "offers", itemId] as const;
+  const query = useQuery({
+    queryKey,
     queryFn: () => api.wishlist.offers(itemId),
     staleTime: 60_000,
-    refetchInterval: (query) =>
-      query.state.data?.refreshing && query.state.dataUpdateCount < MAX_OFFER_POLLS ? 5000 : false,
+    refetchInterval: (q) =>
+      q.state.data?.refreshing && q.state.dataUpdateCount < MAX_OFFER_POLLS ? 5000 : false,
   });
+  return {
+    ...query,
+    /** true cuando se agotaron los intentos y el servidor sigue sin resultados. */
+    gaveUp: query.dataUpdateCount >= MAX_OFFER_POLLS,
+    searchAgain: () => queryClient.resetQueries({ queryKey }),
+  };
 }

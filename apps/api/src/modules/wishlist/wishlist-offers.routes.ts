@@ -51,8 +51,8 @@ export default async function wishlistOffersRoutes(app: FastifyInstance) {
       const stale = !computedAt || Date.now() - computedAt.getTime() > REFRESH_AFTER_MS;
       if (stale && row.product.scrapeStatus === "COMPLETED") {
         try {
-          await enqueueRelatedProducts(row.product.id, true);
-          refreshing = true;
+          // "finished": ya se buscó hace poco y no hay nada nuevo que esperar: el cliente deja de preguntar.
+          refreshing = (await enqueueRelatedProducts(row.product.id, true)) !== "finished";
         } catch (error) {
           request.log.error({ err: error }, "No se pudo encolar la búsqueda de ofertas");
         }

@@ -2,7 +2,7 @@ import type { RelatedOfferView, WishlistItemView } from "@finwish/shared-types";
 import { LinkButton, Button } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
 import { Sheet } from "../../components/Sheet";
-import { formatMoney } from "../../lib/format";
+import { formatMoney, hostnameOf } from "../../lib/format";
 import { useOffers } from "./hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
@@ -37,7 +37,9 @@ export function OffersSheet({
 
   const data = offers.data;
   const total = data ? data.exact.length + data.similar.length : 0;
-  const searching = data?.refreshing === true && total === 0;
+  // Mientras el servidor busque se espera; si se agotaron los intentos sin resultados, se corta y se ofrece reintentar.
+  const searching = data?.refreshing === true && total === 0 && !offers.gaveUp;
+  const store = item.product.storeName ?? hostnameOf(item.product.url);
   const title = item.manual?.title || item.product.title || "este producto";
 
   return (
@@ -58,9 +60,18 @@ export function OffersSheet({
           </Button>
         </div>
       ) : !data || total === 0 ? (
-        <p className="text-sm text-muted">
-          Todavía no encontramos ofertas para este producto en tu país. Probamos de nuevo cada tanto.
-        </p>
+        <div className="flex flex-col items-start gap-3">
+          <p className="font-semibold">No encontramos alternativas para este producto.</p>
+          <p className="text-sm text-muted">
+            Puede que no haya otras tiendas que lo vendan en tu país, o que solo esté publicado en {store}. Las
+            ofertas de la misma tienda no se muestran porque no son una alternativa.
+          </p>
+          <p className="text-xs text-muted">
+            Guardamos el resultado unos días para no repetir la búsqueda: si ya buscamos hace poco, volver a intentar
+            puede mostrar lo mismo.
+          </p>
+          <Button onClick={() => void offers.searchAgain()}>Volver a buscar</Button>
+        </div>
       ) : (
         <>
           <OfferGroup heading="Mismo producto" offers={data.exact} baseCurrency={baseCurrency} />
