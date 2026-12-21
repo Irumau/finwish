@@ -53,7 +53,8 @@ try {
   const offers = await provider.search({ query, country }, signal);
   console.log(`OK en ${Date.now() - started} ms -> ${offers.length} ofertas`);
   for (const o of offers.slice(0, 10)) {
-    console.log(`- ${o.storeName} | ${o.price} ${o.currency} | ${o.title.slice(0, 60)}\n    ${o.url}`);
+    const photo = o.imageUrl ? (o.imageUrl.startsWith("data:") ? `incrustada ${o.imageUrl.length} car.` : "URL") : "NO";
+    console.log(`- ${o.storeName} | ${o.price} ${o.currency} | foto: ${photo} | ${o.title.slice(0, 60)}\n    ${o.url.slice(0, 90)}`);
   }
 } catch (e) {
   console.error("ERROR:", e instanceof Error ? e.message : e);

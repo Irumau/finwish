@@ -1,3 +1,4 @@
+import { acceptImage } from "../providers/image";
 import type { RawOffer } from "../providers/types";
 
 const MAX_PRICE = 9_999_999_999.99; // límite de numeric(12,2)
@@ -36,17 +37,7 @@ export function sanitizeOffers(raw: unknown): RawOffer[] {
     if (seen.has(url)) continue; // la misma publicación repetida
     seen.add(url);
 
-    let imageUrl: string | undefined;
-    if (typeof o.imageUrl === "string") {
-      try {
-        const img = new URL(o.imageUrl);
-        if ((img.protocol === "http:" || img.protocol === "https:") && img.toString().length <= 2048) {
-          imageUrl = img.toString();
-        }
-      } catch {
-        /* imagen inválida: se omite */
-      }
-    }
+    const imageUrl = acceptImage(o.imageUrl);
 
     out.push({ storeName, title, url, price, currency, ...(imageUrl && { imageUrl }) });
     if (out.length >= MAX_OFFERS) break;

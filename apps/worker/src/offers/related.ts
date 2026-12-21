@@ -79,7 +79,8 @@ export async function computeRelatedOffers(args: {
     console.log(
       `[related] ${country}: proveedores ${results.map((r) => `${r.providerId}=${r.source}/${r.offers.length} (${r.reason})`).join(", ")} · ` +
         `descartadas: misma tienda ${stats.sameStore}, sin tasa ${stats.noPrice}, fuera de ±40 % ${stats.outOfRange}, ` +
-        `otro producto ${stats.otherProduct} · quedaron ${ranked.length}`,
+        `otro producto ${stats.otherProduct} · quedaron ${ranked.length} (con foto ${ranked.filter((o) => o.imageUrl).length}; ` +
+        `de las recibidas, con foto ${merged.filter((o) => o.imageUrl).length}/${merged.length})`,
     );
     // Cuando no queda ninguna, se detalla cada oferta descartada y el motivo (sirve para ajustar los filtros).
     if (ranked.length === 0 && dropped.length > 0) console.log(`[related] ${country}: descartadas en detalle\n${dropped.join("\n")}`);

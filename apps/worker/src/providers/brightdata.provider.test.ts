@@ -169,3 +169,43 @@ describe("BrightDataProvider", () => {
     assert.throws(() => new BrightDataProvider({ apiKey: "", zone: "z" }), /faltan/);
   });
 });
+
+describe("BrightDataProvider: imágenes incrustadas", () => {
+  const thumb = "data:image/webp;base64,UklGRuwlAABXRUJQ";
+
+  it("conserva la miniatura incrustada de Google Shopping", async () => {
+    const { fn } = fakeFetch(() => json({ shopping: [item({ image: thumb })] }));
+    const offers = await make(fn).search(q, signal());
+    assert.equal(offers[0]?.imageUrl, thumb);
+  });
+  it("si `image` no sirve, usa `image_base64`", async () => {
+    const { fn } = fakeFetch(() => json({ shopping: [item({ image: "nada", image_base64: thumb })] }));
+    const offers = await make(fn).search(q, signal());
+    assert.equal(offers[0]?.imageUrl, thumb);
+  });
+  it("descarta imágenes de tipo peligroso pero conserva la oferta", async () => {
+    const { fn } = fakeFetch(() => json({ shopping: [item({ image: "data:image/svg+xml;base64,PHN2Zz4=" })] }));
+    const offers = await make(fn).search(q, signal());
+    assert.equal(offers.length, 1);
+    assert.equal(offers[0]?.imageUrl, undefined);
+  });
+});
+
+describe("BrightDataProvider: errores al leer la respuesta", () => {
+  const brokenBody = () => ({ ok: true, status: 200, text: async () => { throw new Error("terminated"); } }) as unknown as Response;
+
+  it("una descarga cortada no se informa como 'no es JSON'", async () => {
+    const { fn } = fakeFetch(brokenBody);
+    await assert.rejects(() => make(fn).search(q, signal()), /cortó la respuesta/);
+  });
+  it("si se agotó el tiempo, lo dice", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { fn } = fakeFetch(brokenBody);
+    await assert.rejects(() => make(fn).search(q, controller.signal), /tardó demasiado/);
+  });
+  it("un cuerpo que no es JSON sí se informa así, con su tamaño", async () => {
+    const { fn } = fakeFetch(() => new Response("<html>error</html>", { status: 200 }));
+    await assert.rejects(() => make(fn).search(q, signal()), /no es JSON \(18 bytes\)/);
+  });
+});

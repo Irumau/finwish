@@ -1,5 +1,6 @@
 import type { Product, RelatedOffer, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
 import { fromCents, toCents } from "../../lib/money";
+import { isDataImage, productImagePath } from "../../lib/product-image";
 import { convertCents } from "../currency/convert";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
@@ -70,7 +71,8 @@ export function resolvePrice(
 
 export function toPublicProduct(p: Product) {
   const { urlHash: _urlHash, ...rest } = p; // el hash es interno
-  return rest;
+  // Foto incrustada (base64): no se manda en cada listado; el cliente la pide aparte a esta ruta
+  return isDataImage(rest.imageUrl) ? { ...rest, imageUrl: productImagePath(p.id) } : rest;
 }
 
 type WishlistItemRow = {

@@ -1,3 +1,4 @@
+import { acceptImage } from "./image";
 import { parsePriceText } from "./price-text";
 import type { RawOffer, SearchProvider, SearchQuery } from "./types";
 
@@ -65,11 +66,23 @@ export class BrightDataProvider implements SearchProvider {
     // El mensaje de error NUNCA incluye la clave ni los encabezados.
     if (!response.ok) throw new Error(`Bright Data respondió HTTP ${response.status}`);
 
+    // La respuesta pesa cerca de 1 MB (trae las miniaturas incrustadas): se distingue una descarga cortada o
+    // demasiado lenta de un cuerpo que de verdad no es JSON, para que el diagnóstico no mienta.
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      throw new Error(
+        signal.aborted
+          ? "Bright Data tardó demasiado en responder (se cortó la descarga por el tiempo máximo)"
+          : "Bright Data cortó la respuesta antes de terminar",
+      );
+    }
     let body: unknown;
     try {
-      body = JSON.parse(await response.text());
+      body = JSON.parse(text);
     } catch {
-      throw new Error("Bright Data devolvió algo que no es JSON");
+      throw new Error(`Bright Data devolvió algo que no es JSON (${text.length} bytes)`);
     }
     return this.parse(body, market.currency);
   }
@@ -99,13 +112,16 @@ export class BrightDataProvider implements SearchProvider {
       const shop = typeof it.shop === "string" ? it.shop : "";
       if (!priced || !url || !title || !shop) continue; // sin enlace o precio fiable, la oferta no sirve
 
+      // Google Shopping entrega la miniatura incrustada (`image`, y la misma repetida en `image_base64`)
+      const imageUrl = acceptImage(it.image) ?? acceptImage(it.image_base64);
+
       offers.push({
         storeName: shop,
         title,
         url,
         price: priced.price,
         currency: priced.currency,
-        ...(typeof it.image === "string" && /^https?:\/\//.test(it.image) && { imageUrl: it.image }),
+        ...(imageUrl && { imageUrl }),
       });
     }
 

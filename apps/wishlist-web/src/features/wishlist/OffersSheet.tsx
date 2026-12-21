@@ -1,9 +1,11 @@
-import type { OffersSummary, RelatedOfferView, WishlistItemView } from "@finwish/shared-types";
+import { useState } from "react";
+import { normalizeProductUrl, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
+import { ApiError } from "@finwish/api-client";
 import { LinkButton, Button } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
 import { Sheet } from "../../components/Sheet";
 import { formatMoney, hostnameOf } from "../../lib/format";
-import { useOffers } from "./hooks";
+import { useAdoptOffer, useOffers, useWishlistItems } from "./hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
 /** Solo se abren enlaces http(s): la URL viene de una tienda externa y nunca debe poder ser `javascript:` u otro esquema. */
@@ -41,6 +43,7 @@ export function OffersSheet({
   const searching = data?.refreshing === true && total === 0 && !offers.gaveUp;
   const store = item.product.storeName ?? hostnameOf(item.product.url);
   const title = item.manual?.title || item.product.title || "este producto";
+  const actions: OfferActionsContext = { itemId: item.id, currentTitle: title, onReplaced: onClose };
 
   return (
     <Sheet title="Alternativas más baratas" subtitle={`Para: ${title}`} onClose={onClose}>
@@ -63,12 +66,13 @@ export function OffersSheet({
         <NoAlternatives summary={data?.summary ?? null} store={store} onRetry={() => void offers.searchAgain()} />
       ) : (
         <>
-          <OfferGroup heading="Mismo producto" offers={data.exact} baseCurrency={baseCurrency} />
+          <OfferGroup heading="Mismo producto" offers={data.exact} baseCurrency={baseCurrency} actions={actions} />
           <OfferGroup
             heading="Parecidos"
             note="Pueden diferir en modelo o características: revisá los detalles antes de comprar."
             offers={data.similar}
             baseCurrency={baseCurrency}
+            actions={actions}
           />
           <p className="text-xs text-muted">
             Precios de {data.country}
@@ -145,11 +149,13 @@ function OfferGroup({
   note,
   offers,
   baseCurrency,
+  actions,
 }: {
   heading: string;
   note?: string;
   offers: RelatedOfferView[];
   baseCurrency: string;
+  actions: OfferActionsContext;
 }) {
   if (offers.length === 0) return null;
   return (
@@ -158,14 +164,14 @@ function OfferGroup({
       {note ? <p className="text-xs text-muted">{note}</p> : null}
       <ul className="flex flex-col gap-3">
         {offers.map((offer) => (
-          <OfferRow key={`${offer.storeName}-${offer.url}`} offer={offer} baseCurrency={baseCurrency} />
+          <OfferRow key={`${offer.storeName}-${offer.url}`} offer={offer} baseCurrency={baseCurrency} actions={actions} />
         ))}
       </ul>
     </section>
   );
 }
 
-function OfferRow({ offer, baseCurrency }: { offer: RelatedOfferView; baseCurrency: string }) {
+function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; baseCurrency: string; actions: OfferActionsContext }) {
   const money = useDisplayMoney(baseCurrency);
   const href = safeHttpUrl(offer.url);
   const diff = diffLabel(offer.diffPct);
@@ -189,12 +195,101 @@ function OfferRow({ offer, baseCurrency }: { offer: RelatedOfferView; baseCurren
         >
           {diff.text}
         </span>
-        {href ? (
-          <LinkButton href={href} target="_blank" rel="noreferrer noopener" className="mt-1 self-start text-sm">
-            Ver en la tienda
-          </LinkButton>
-        ) : null}
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <OfferActions url={offer.url} actions={actions} />
+          {href ? (
+            <LinkButton href={href} target="_blank" rel="noreferrer noopener" className="text-sm">
+              Ver en la tienda
+            </LinkButton>
+          ) : null}
+        </div>
       </div>
     </li>
+  );
+}
+
+type OfferActionsContext = {
+  /** El deseo desde el que se están mirando las alternativas. */
+  itemId: string;
+  currentTitle: string;
+  /** Se llama cuando el deseo actual fue reemplazado (ya no existe): cierra la hoja. */
+  onReplaced: () => void;
+};
+
+/**
+ * Quedarse con una oferta SIN volver a leer la tienda (la oferta ya trae título, precio, tienda e imagen):
+ *  - "Agregar a mi lista": la suma como un deseo nuevo.
+ *  - "Reemplazar el actual": la suma y quita el deseo actual, que le pasa su meta de ahorro y sus aportes
+ *    (pide confirmación porque el deseo viejo se borra).
+ * El servidor toma los datos de la oferta guardada; acá solo se le dice cuál (su URL).
+ * Si la URL ya está en la lista (se compara normalizada, igual que hace la API) se muestra como agregada.
+ */
+function OfferActions({ url, actions }: { url: string; actions: OfferActionsContext }) {
+  const adopt = useAdoptOffer(actions.itemId);
+  const items = useWishlistItems();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  let normalized: string | null = null;
+  try {
+    normalized = normalizeProductUrl(url);
+  } catch {
+    normalized = null;
+  }
+  const inList = normalized !== null && (items.data?.items.some((i) => i.product.url === normalized) ?? false);
+
+  if (safeHttpUrl(url) === null) return null; // sin enlace seguro no se ofrece guardarla
+  if (inList || adopt.isSuccess) {
+    return <span className="text-sm font-bold">Ya está en tu lista ✓</span>;
+  }
+
+  function run(mode: "add" | "replace") {
+    setError(null);
+    adopt.mutate(
+      { url, mode },
+      {
+        onSuccess: () => {
+          if (mode === "replace") actions.onReplaced();
+        },
+        onError: (e) => {
+          setConfirming(false);
+          setError(e instanceof ApiError ? e.message : "No se pudo guardar la oferta.");
+        },
+      },
+    );
+  }
+
+  return (
+    <>
+      {confirming ? (
+        <div className="flex basis-full flex-col gap-2 rounded-button border-pop border-outline bg-track p-3">
+          <p className="text-sm font-semibold">
+            Vas a cambiar «{actions.currentTitle}» por esta oferta. Tu meta de ahorro y sus aportes pasan al deseo nuevo.
+          </p>
+          <div className="flex gap-2">
+            <Button className="flex-1 text-sm" disabled={adopt.isPending} onClick={() => run("replace")}>
+              {adopt.isPending ? "Reemplazando…" : "Sí, reemplazar"}
+            </Button>
+            <Button variant="plain" className="flex-1 text-sm" disabled={adopt.isPending} onClick={() => setConfirming(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <Button className="text-sm" disabled={adopt.isPending} onClick={() => run("add")}>
+            {adopt.isPending ? "Agregando…" : "Agregar a mi lista"}
+          </Button>
+          <Button variant="plain" className="text-sm" disabled={adopt.isPending} onClick={() => setConfirming(true)}>
+            Reemplazar el actual
+          </Button>
+        </>
+      )}
+      {error ? (
+        <p role="alert" className="basis-full text-sm font-semibold text-ink">
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }

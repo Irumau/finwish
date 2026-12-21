@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, notLike } from "drizzle-orm";
 import { db, products, wishlistItems } from "@finwish/database";
 import { env } from "../config/env";
 import { urlScrapeQueue } from "../queues/url-scrape.queue";
@@ -29,6 +29,9 @@ export async function processPriceCheck() {
       .where(
         and(
           eq(wishlistItems.status, "SAVING"),
+          // Productos guardados desde una oferta de Google Shopping: su enlace es una página de Google, no de la tienda
+          // (no tiene precio que leer y no corresponde pedirle páginas a Google). Su precio queda el de la oferta.
+          notLike(products.url, "https://www.google.%"),
           inArray(products.scrapeStatus, ["COMPLETED", "PENDING"]),
           lastId ? gt(products.id, lastId) : undefined,
         ),

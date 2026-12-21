@@ -1,4 +1,14 @@
 import { useState } from "react";
+import { API_BASE_URL } from "../services/api";
+
+/** Las fotos guardadas en el servidor vienen como ruta (`/api/v1/products/…/image`): se completan con el origen del API. */
+function resolveSrc(src: string): string {
+  try {
+    return new URL(src, API_BASE_URL).toString();
+  } catch {
+    return src;
+  }
+}
 
 /**
  * Foto de producto. Las fotos de tienda son de proporciones muy distintas y casi siempre con
@@ -18,7 +28,7 @@ export function ProductImage({ src, className = "" }: { src: string | null; clas
     >
       {showImage ? (
         <img
-          src={src}
+          src={resolveSrc(src)}
           alt=""
           loading="lazy"
           decoding="async"

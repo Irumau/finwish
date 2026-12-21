@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ManualProductDataInput, UpdateWishlistItemInput } from "@finwish/shared-types";
+import type { AdoptOfferInput, ManualProductDataInput, UpdateWishlistItemInput } from "@finwish/shared-types";
 import { api } from "../../services/api";
 
 export const itemsKey = ["wishlist", "items"] as const;
@@ -28,6 +28,15 @@ export function useAddItem() {
   const refresh = useRefreshItems();
   return useMutation({
     mutationFn: (url: string) => api.wishlist.add({ url }),
+    onSuccess: refresh,
+  });
+}
+
+/** Se queda con una oferta de la hoja de alternativas (sin volver a leer la tienda): la agrega o reemplaza el deseo actual. */
+export function useAdoptOffer(itemId: string) {
+  const refresh = useRefreshItems();
+  return useMutation({
+    mutationFn: (input: AdoptOfferInput) => api.wishlist.adoptOffer(itemId, input),
     onSuccess: refresh,
   });
 }
@@ -94,7 +103,7 @@ export function useOffers(itemId: string) {
   return {
     ...query,
     /** true cuando se agotaron los intentos y el servidor sigue sin resultados. */
-    gaveUp: query.dataUpdateCount >= MAX_OFFER_POLLS,
+    gaveUp: (queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0) >= MAX_OFFER_POLLS,
     searchAgain: () => queryClient.resetQueries({ queryKey }),
   };
 }

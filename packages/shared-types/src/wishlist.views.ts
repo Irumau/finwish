@@ -83,6 +83,11 @@ export const addWishlistItemResponseSchema = z.object({
   item: wishlistItemViewSchema,
 });
 
+/** Respuesta de quedarse con una oferta: el ítem nuevo y, si se reemplazó, el id del que se quitó. */
+export const adoptOfferResponseSchema = addWishlistItemResponseSchema.extend({
+  replacedItemId: z.uuid().nullable(),
+});
+
 export type ProductView = z.infer<typeof productViewSchema>;
 export type SavingsGoalView = z.infer<typeof savingsGoalViewSchema>;
 export type WishlistItemView = z.infer<typeof wishlistItemViewSchema>;

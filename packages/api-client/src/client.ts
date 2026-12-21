@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   addContributionResponseSchema,
+  adoptOfferResponseSchema,
   authConfigSchema,
   googleLoginResponseSchema,
   addWishlistItemResponseSchema,
@@ -13,6 +14,7 @@ import {
   ratesResponseSchema,
   userSchema,
   wishlistItemResponseSchema,
+  type AdoptOfferInput,
   type CreateContributionInput,
   type GoogleLoginInput,
   type CreateSavingsGoalInput,
@@ -201,6 +203,9 @@ export function createApiClient(options: ApiClientOptions) {
       remove: (id: string) => requestVoid(`/wishlist/items/${id}`, { method: "DELETE" }),
       /** Ofertas de otras tiendas para el producto, en el país del usuario. */
       offers: (id: string) => request(`/wishlist/items/${id}/offers`, offersResponseSchema),
+      /** Se queda con una oferta de la hoja de alternativas: la agrega o reemplaza el deseo actual (conserva la meta). */
+      adoptOffer: (id: string, input: AdoptOfferInput) =>
+        request(`/wishlist/items/${id}/offers/adopt`, adoptOfferResponseSchema, { method: "POST", body: input }),
       /** Cambia datos del ítem; con `savingsGoalId` vincula o (con null) desvincula su meta de ahorro. */
       update: (id: string, input: UpdateWishlistItemInput) =>
         request(`/wishlist/items/${id}`, wishlistItemResponseSchema, { method: "PATCH", body: input }),

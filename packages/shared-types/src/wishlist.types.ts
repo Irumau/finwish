@@ -74,6 +74,19 @@ export const createWishlistItemSchema = z.object({
   savingsGoalId: z.uuid().optional(),
 });
 
+/**
+ * Quedarse con una oferta de la hoja de alternativas. El cliente solo dice CUÁL (la URL de la oferta):
+ * título, precio, tienda e imagen los toma el servidor de la oferta guardada, nunca del cliente
+ * (el producto es global y un dato falso se lo mostraría a todos).
+ * - add: agrega la oferta como un deseo nuevo.
+ * - replace: la agrega y quita el deseo desde el que se miraron las ofertas, conservando su meta de ahorro.
+ */
+export const ADOPT_OFFER_MODES = ["add", "replace"] as const;
+export const adoptOfferSchema = z.object({
+  url: z.string().max(2048),
+  mode: z.enum(ADOPT_OFFER_MODES),
+});
+
 export const listWishlistItemsQuerySchema = z.object({
   status: z.enum(WISHLIST_STATUSES).optional(),
   limit: limitField,
@@ -110,6 +123,7 @@ export type CreateContributionInput = z.infer<typeof createContributionSchema>;
 export type UpdateContributionInput = z.infer<typeof updateContributionSchema>;
 
 
+export type AdoptOfferInput = z.infer<typeof adoptOfferSchema>;
 export type CreateWishlistItemSchema = z.infer<typeof createWishlistItemSchema>;
 export type UpdateWishlistItemInput = z.infer<typeof updateWishlistItemSchema>;
 export type ManualProductDataInput = z.infer<typeof manualProductDataSchema>;
