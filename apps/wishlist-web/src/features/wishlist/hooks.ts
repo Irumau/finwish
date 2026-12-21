@@ -3,6 +3,8 @@ import type { AdoptOfferInput, ManualProductDataInput, UpdateWishlistItemInput }
 import { api } from "../../services/api";
 
 export const itemsKey = ["wishlist", "items"] as const;
+/** Metas que no financian ningún deseo (se pueden reutilizar). Cambia cuando se crea, quita o vincula una meta o un deseo. */
+export const availableGoalsKey = ["wishlist", "goals", "available"] as const;
 
 /**
  * Lista de ítems. El tipo del resultado sale del schema Zod que valida la respuesta
@@ -21,7 +23,11 @@ export function useWishlistItems() {
 /** Tras cada cambio se invalida la lista y React Query la vuelve a pedir. */
 function useRefreshItems() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: itemsKey });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: itemsKey }),
+      queryClient.invalidateQueries({ queryKey: availableGoalsKey }),
+    ]);
 }
 
 export function useAddItem() {

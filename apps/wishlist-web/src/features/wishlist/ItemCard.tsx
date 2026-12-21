@@ -11,7 +11,7 @@ import { Sheet } from "../../components/Sheet";
 import { TrafficLightSticker } from "../../components/TrafficLightSticker";
 import { formatMoney, hostnameOf } from "../../lib/format";
 import { EditItemForm } from "./EditItemForm";
-import { ContributionForm, ContributionList, GoalForm } from "./GoalSection";
+import { ContributionForm, ContributionList, GoalSheetBody } from "./GoalSection";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { OffersSheet } from "./OffersSheet";
 import { useClearManualData, useRemoveItem, useRetryScrape, useUpdateItem } from "./hooks";
@@ -208,7 +208,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
           ) : null}
           <RemoveOption
             title="El deseo"
-            hint="Se quita de tu lista junto con su meta y sus aportes. No se puede deshacer."
+            hint="Se quita de tu lista. Su meta de ahorro y sus aportes se conservan: la podés usar en otro deseo."
             action="Quitar de la wishlist"
             confirmLabel="Sí, quitar"
             pending={remove.isPending}
@@ -220,7 +220,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
     },
     "goal-create": {
       title: "Crear meta de ahorro",
-      body: <GoalForm item={item} baseCurrency={baseCurrency} onDone={close} />,
+      body: <GoalSheetBody item={item} baseCurrency={baseCurrency} onDone={close} />,
     },
     contribute: {
       title: "Aportar a tu meta",

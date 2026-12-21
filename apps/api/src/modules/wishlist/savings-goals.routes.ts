@@ -2,10 +2,11 @@ import type { FastifyInstance } from "fastify";
 import {
   db,
   savingsGoals,
+  wishlistItems,
   wishlistContributions,
   financialRecords,
 } from "@finwish/database";
-import { and, desc, eq, sum } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sum } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import {
   createContributionSchema,
@@ -57,6 +58,42 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
         .where(eq(savingsGoals.userId, userId))
         .groupBy(savingsGoals.id)
         .orderBy(savingsGoals.createdAt);
+
+      const goals = rows.map(({ goal, saved }) =>
+        toSavingsGoalWithProgress(goal, toCents(saved)),
+      );
+
+      return reply.send({ goals });
+    },
+  );
+
+  // Metas que no financian ningún deseo (quedan así al borrar el deseo). Se pueden vincular a otro.
+  app.get(
+    "/wishlist/savings-goals/available",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const userId = request.user.sub;
+
+      const rows = await db
+        .select({
+          goal: savingsGoals,
+          saved: sum(wishlistContributions.amount),
+        })
+        .from(savingsGoals)
+        .leftJoin(wishlistItems, eq(wishlistItems.savingsGoalId, savingsGoals.id))
+        .leftJoin(
+          wishlistContributions,
+          eq(wishlistContributions.savingsGoalId, savingsGoals.id),
+        )
+        .where(
+          and(
+            eq(savingsGoals.userId, userId),
+            isNull(wishlistItems.id),
+            inArray(savingsGoals.status, ["ACTIVE", "COMPLETED"]),
+          ),
+        )
+        .groupBy(savingsGoals.id)
+        .orderBy(desc(savingsGoals.createdAt));
 
       const goals = rows.map(({ goal, saved }) =>
         toSavingsGoalWithProgress(goal, toCents(saved)),

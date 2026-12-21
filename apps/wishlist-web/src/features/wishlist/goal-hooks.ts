@@ -1,14 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CreateContributionInput, CreateSavingsGoalInput, UpdateSavingsGoalInput } from "@finwish/shared-types";
 import { api } from "../../services/api";
-import { itemsKey } from "./hooks";
+import { availableGoalsKey, itemsKey } from "./hooks";
 
 const contributionsKey = (goalId: string) => ["wishlist", "goal", goalId, "contributions"] as const;
 
 /** Cualquier cambio en una meta cambia el progreso y el semáforo: se vuelve a pedir la lista. */
 function useRefreshItems() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: itemsKey });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: itemsKey }),
+      queryClient.invalidateQueries({ queryKey: availableGoalsKey }),
+    ]);
 }
 
 /**
@@ -27,6 +31,25 @@ export function useCreateGoalForItem() {
         throw error;
       }
     },
+    onSuccess: refresh,
+  });
+}
+
+/** Metas libres (sin deseo) que se pueden vincular a otro deseo; solo se piden cuando la hoja está abierta. */
+export function useAvailableGoals(enabled: boolean) {
+  return useQuery({
+    queryKey: availableGoalsKey,
+    queryFn: () => api.goals.available(),
+    enabled,
+  });
+}
+
+/** Vincula una meta que ya existe (con sus aportes) a este deseo. */
+export function useLinkGoal() {
+  const refresh = useRefreshItems();
+  return useMutation({
+    mutationFn: (vars: { itemId: string; goalId: string }) =>
+      api.wishlist.update(vars.itemId, { savingsGoalId: vars.goalId }),
     onSuccess: refresh,
   });
 }

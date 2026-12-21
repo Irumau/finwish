@@ -3,6 +3,7 @@ import {
   addContributionResponseSchema,
   adoptOfferResponseSchema,
   authConfigSchema,
+  availableGoalsResponseSchema,
   googleLoginResponseSchema,
   addWishlistItemResponseSchema,
   createSavingsGoalResponseSchema,
@@ -189,6 +190,8 @@ export function createApiClient(options: ApiClientOptions) {
       changeEmail: (input: ChangeEmailInput) => requestVoid("/users/me/email", { method: "PUT", body: input }),
     },
     goals: {
+      /** Metas con su progreso que no están vinculadas a ningún deseo (p. ej. la de un deseo que se borró). */
+      available: () => request("/wishlist/savings-goals/available", availableGoalsResponseSchema),
       create: (input: CreateSavingsGoalInput) =>
         request("/wishlist/savings-goals", createSavingsGoalResponseSchema, { method: "POST", body: input }),
       update: (id: string, input: UpdateSavingsGoalInput) =>

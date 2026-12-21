@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import {
   createContributionSchema,
   createSavingsGoalSchema,
+  type SavingsGoalView,
   type WishlistItemView,
 } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
@@ -9,7 +10,9 @@ import { Button, Field, TextInput } from "../../components/ui";
 import { formatMoney, formatShortDate } from "../../lib/format";
 import {
   useAddContribution,
+  useAvailableGoals,
   useContributions,
+  useLinkGoal,
   useCreateGoalForItem,
   useRemoveContribution,
 } from "./goal-hooks";
@@ -24,6 +27,111 @@ function parseAmount(raw: string): number {
 }
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+
+/**
+ * Cuerpo de la hoja "Crear meta de ahorro": si hay metas libres (por ejemplo la de un deseo que se quitó),
+ * se ofrecen primero para reutilizarlas con sus aportes; debajo queda el formulario de meta nueva.
+ */
+export function GoalSheetBody({
+  item,
+  baseCurrency,
+  onDone,
+}: {
+  item: WishlistItemView;
+  baseCurrency: string;
+  onDone: () => void;
+}) {
+  const { data } = useAvailableGoals(true);
+  const goals = data?.goals ?? [];
+
+  return (
+    <div className="flex flex-col gap-5">
+      {goals.length > 0 ? (
+        <>
+          <AvailableGoalList item={item} baseCurrency={baseCurrency} goals={goals} onDone={onDone} />
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <span className="h-0.5 flex-1 bg-track" />
+            <span className="text-xs font-bold text-muted">o creá una nueva</span>
+            <span className="h-0.5 flex-1 bg-track" />
+          </div>
+        </>
+      ) : null}
+      <GoalForm item={item} baseCurrency={baseCurrency} onDone={onDone} />
+    </div>
+  );
+}
+
+function AvailableGoalList({
+  item,
+  baseCurrency,
+  goals,
+  onDone,
+}: {
+  item: WishlistItemView;
+  baseCurrency: string;
+  goals: SavingsGoalView[];
+  onDone: () => void;
+}) {
+  const link = useLinkGoal();
+  const money = useDisplayMoney(baseCurrency);
+  const [error, setError] = useState<string | null>(null);
+  const price = item.priceInBaseCurrency;
+
+  function use(goalId: string) {
+    setError(null);
+    link.mutate(
+      { itemId: item.id, goalId },
+      { onSuccess: onDone, onError: (e) => setError(messageOf(e, "No se pudo usar la meta.")) },
+    );
+  }
+
+  return (
+    <section aria-labelledby={`reuse-${item.id}`} className="flex flex-col gap-3">
+      <div>
+        <h3 id={`reuse-${item.id}`} className="font-display text-base font-extrabold text-ink">
+          Usar una meta que ya tenés
+        </h3>
+        <p className="text-sm text-muted">Conservás lo que ya ahorraste en ella.</p>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {goals.map((g) => {
+          const differs = price !== null && Number(price) !== Number(g.targetAmount);
+          return (
+            <li
+              key={g.id}
+              className="flex flex-col gap-2 rounded-card border-pop border-outline bg-surface p-3"
+            >
+              <div className="min-w-0">
+                <p className="break-words font-display text-sm font-extrabold text-ink">{g.name}</p>
+                <p className="text-sm text-muted">
+                  Ahorrado {money.format(g.saved)} de {money.format(g.targetAmount)}
+                </p>
+                {differs && price !== null ? (
+                  <p className="text-xs text-muted">
+                    Tu deseo cuesta {money.format(price)}: después podés ajustar el objetivo en Editar deseo.
+                  </p>
+                ) : null}
+              </div>
+              <Button
+                variant="plain"
+                className="w-full"
+                disabled={link.isPending}
+                onClick={() => use(g.id)}
+              >
+                {link.isPending && link.variables?.goalId === g.id ? "Usando…" : "Usar esta meta"}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {error ? (
+        <p role="alert" className="text-sm font-semibold text-ink">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 export function GoalForm({
   item,

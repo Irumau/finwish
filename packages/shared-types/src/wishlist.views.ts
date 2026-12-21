@@ -123,6 +123,9 @@ export const createSavingsGoalResponseSchema = z.object({
   }),
 });
 
+/** GET /wishlist/savings-goals/available: metas con su progreso que no están vinculadas a ningún deseo. */
+export const availableGoalsResponseSchema = z.object({ goals: z.array(savingsGoalViewSchema) });
+
 /** PATCH de una meta: devuelve la meta con su progreso. */
 export const savingsGoalResponseSchema = z.object({ goal: savingsGoalViewSchema });
 

@@ -306,6 +306,26 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
             and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)),
           );
 
+        // Una meta COMPLETED que se vincula a un deseo que sigue pendiente vuelve a ACTIVE (se puede seguir aportando).
+        if (rest.savingsGoalId && rest.status !== "PURCHASED") {
+          const [target] = await db
+            .select({ status: wishlistItems.status })
+            .from(wishlistItems)
+            .where(and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)));
+          if (target?.status === "SAVING") {
+            await db
+              .update(savingsGoals)
+              .set({ status: "ACTIVE", updatedAt: new Date() })
+              .where(
+                and(
+                  eq(savingsGoals.id, rest.savingsGoalId),
+                  eq(savingsGoals.userId, userId),
+                  eq(savingsGoals.status, "COMPLETED"),
+                ),
+              );
+          }
+        }
+
         // Comprado -> su meta pasa a COMPLETED; si se deshace (vuelve a SAVING) y la meta seguía COMPLETED, vuelve a ACTIVE.
         // Una meta ARCHIVED no se toca. (Si en el mismo pedido se desvincula la meta, no hay nada que sincronizar.)
         const goalId = rest.savingsGoalId === undefined ? existing.savingsGoalId : rest.savingsGoalId;
