@@ -89,3 +89,41 @@ export function Field({
     </div>
   );
 }
+
+/**
+ * Casilla de verificación con el estilo Pop: borde grueso, caja con esquinas del chip y tilde sobre rosa al marcarla.
+ * Es un <input> real (oculto con sr-only) para conservar teclado, foco y lectores de pantalla; la fila entera es
+ * la zona de toque (mín. 44 px).
+ */
+export function Checkbox({
+  children,
+  className = "",
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { children: ReactNode }) {
+  return (
+    <label
+      className={`flex min-h-touch cursor-pointer items-start gap-3 rounded-button border-pop border-outline bg-surface p-3 text-sm font-semibold text-ink has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${className}`}
+    >
+      <input type="checkbox" className="peer sr-only" {...props} />
+      <span
+        aria-hidden="true"
+        className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] border-pop border-outline bg-track text-on-pink transition-colors peer-checked:bg-brand-pink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-purple [&>svg]:scale-0 peer-checked:[&>svg]:scale-100"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="transition-transform"
+        >
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      </span>
+      <span className="min-w-0">{children}</span>
+    </label>
+  );
+}

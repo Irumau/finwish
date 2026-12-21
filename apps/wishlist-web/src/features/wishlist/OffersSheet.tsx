@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isGoogleShoppingUrl, productIdentity, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
-import { LinkButton, Button } from "../../components/ui";
+import { Button, Checkbox, LinkButton } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
 import { Sheet } from "../../components/Sheet";
 import { formatMoney, hostnameOf } from "../../lib/format";
@@ -290,17 +290,10 @@ function OfferActions({
             Vas a cambiar «{actions.currentTitle}» por esta oferta. Tu meta de ahorro y sus aportes pasan al deseo nuevo.
           </p>
           {suggestGoalChange && goalNow !== null && offerNow !== null ? (
-            <label className="flex min-h-touch items-start gap-2 text-sm font-semibold">
-              <input
-                type="checkbox"
-                checked={adjust}
-                onChange={(e) => setAdjust(e.target.checked)}
-                className="mt-1 h-5 w-5 shrink-0"
-              />
-              <span>
-                Ajustar el objetivo de la meta de {money.format(String(goalNow))} a {money.format(String(offerNow))}, el precio de esta oferta.
-              </span>
-            </label>
+            <Checkbox checked={adjust} onChange={(e) => setAdjust(e.target.checked)}>
+              Ajustar el objetivo de la meta de {money.format(String(goalNow))} a {money.format(String(offerNow))}, el
+              precio de esta oferta.
+            </Checkbox>
           ) : null}
           <div className="flex gap-2">
             <Button className="flex-1 text-sm" disabled={adopt.isPending} onClick={() => run("replace")}>
