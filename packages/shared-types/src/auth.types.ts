@@ -87,6 +87,7 @@ export const userSchema = createUserSchema
   .extend({
     id: z.uuid(),
     emailVerified: z.boolean(),
+    hasPassword: z.boolean(), // false en las cuentas que entran solo con Google (no se manda el hash, solo si existe)
     createdAt: z.iso.datetime().nullable(),
     updatedAt: z.iso.datetime().nullable(),
   })

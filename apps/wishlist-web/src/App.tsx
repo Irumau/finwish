@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Logo } from "./components/Logo";
 import { AuthPage } from "./features/auth/AuthPage";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
@@ -14,6 +15,12 @@ export default function App() {
   const status = useAuth((s) => s.status);
   const setSession = useAuth((s) => s.setSession);
   const clear = useAuth((s) => s.clear);
+  const queryClient = useQueryClient();
+
+  // Sin sesión no debe quedar nada del usuario anterior en la caché (otra persona podría entrar en el mismo navegador).
+  useEffect(() => {
+    if (status === "anonymous") queryClient.clear();
+  }, [status, queryClient]);
 
   // Al abrir o recargar: si hay cookie de refresh válida, se recupera la sesión sin pedir login.
   // El cliente agrupa llamadas simultáneas de refresh, así que el doble efecto de StrictMode

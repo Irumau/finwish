@@ -7,6 +7,7 @@ export function toPublicUser(user: UserRow) {
   return userSchema.parse({
     ...user,
     emailVerified: user.emailVerifiedAt != null,
+    hasPassword: user.passwordHash != null,
     createdAt: user.createdAt?.toISOString() ?? null,
     updatedAt: user.updatedAt?.toISOString() ?? null,
   });

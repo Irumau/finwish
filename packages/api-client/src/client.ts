@@ -15,6 +15,8 @@ import {
   userSchema,
   wishlistItemResponseSchema,
   type AdoptOfferInput,
+  type ChangeEmailInput,
+  type ChangePasswordInput,
   type CreateContributionInput,
   type GoogleLoginInput,
   type CreateSavingsGoalInput,
@@ -181,6 +183,10 @@ export function createApiClient(options: ApiClientOptions) {
       /** Cambia nombre, país o moneda del usuario autenticado. */
       update: (input: UpdateProfileInput) =>
         request("/users/me", updateUserResponseSchema, { method: "PATCH", body: input }),
+      /** Cambia la contraseña (pide la actual). El servidor cierra todas las sesiones. */
+      changePassword: (input: ChangePasswordInput) => requestVoid("/users/me/password", { method: "PUT", body: input }),
+      /** Cambia el correo (pide la contraseña). El correo nuevo queda sin verificar y el servidor cierra todas las sesiones. */
+      changeEmail: (input: ChangeEmailInput) => requestVoid("/users/me/email", { method: "PUT", body: input }),
     },
     goals: {
       create: (input: CreateSavingsGoalInput) =>

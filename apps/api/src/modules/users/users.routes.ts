@@ -41,7 +41,8 @@ export default async function userRoutes(app: FastifyInstance) {
 
   app.put(
     "/users/me/email",
-    { preHandler: authenticate },
+    // Pide la contraseña actual: el límite evita adivinarla con un access token robado.
+    { preHandler: authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const result = changeEmailSchema.safeParse(request.body);
 
@@ -71,7 +72,7 @@ export default async function userRoutes(app: FastifyInstance) {
 
       if (!passwordMatches)
         return reply
-          .code(401)
+          .code(403)
           .send({ message: "Contraseña actual incorrecta" });
 
       if (newEmail === user.email)
@@ -107,7 +108,7 @@ export default async function userRoutes(app: FastifyInstance) {
 
   app.put(
     "/users/me/password",
-    { preHandler: authenticate },
+    { preHandler: authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const result = changePasswordSchema.safeParse(request.body);
 
@@ -133,7 +134,7 @@ export default async function userRoutes(app: FastifyInstance) {
 
       if (!passwordMatches) {
         return reply
-          .code(401)
+          .code(403)
           .send({ message: "Contraseña actual incorrecta" });
       }
 

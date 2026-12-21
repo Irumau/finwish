@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   EMAIL_NOT_VERIFIED,
@@ -31,7 +31,13 @@ export function AuthPage() {
   const navigate = useNavigate();
   const setSession = useAuth((s) => s.setSession);
   // Al volver de verificar el correo o de cambiar la contraseña llegan el correo y un aviso.
-  const arrived = useLocation().state as { email?: string; notice?: string } | null;
+  const stateArrived = useLocation().state as { email?: string; notice?: string } | null;
+  // Si la app te sacó de la sesión (cambiaste la contraseña o el correo), el aviso viene del store.
+  const [exit] = useState(() => useAuth.getState().exit);
+  const arrived = stateArrived ?? exit;
+  useEffect(() => {
+    useAuth.getState().clearExit();
+  }, []);
   const [mode, setMode] = useState<Mode>("login");
   const [values, setValues] = useState({
     email: arrived?.email ?? "",
