@@ -1,5 +1,5 @@
 import { OfferSearchService, type ProviderSlot } from "./offer-search.service";
-import { rankOffers, type ConvertFn, type RankedOffer } from "./rank";
+import { rankOffers, type ConvertFn, type RankedOffer, type RankStats } from "./rank";
 
 export type RelatedProductInput = {
   title: string;
@@ -56,11 +56,19 @@ export async function computeRelatedOffers(args: {
       .flatMap((r) => r.offers.map((o) => ({ ...o, providerId: r.providerId })))
       .filter((o) => (seen.has(o.url) ? false : (seen.add(o.url), true)));
 
+    const stats: RankStats = { received: 0, sameStore: 0, noPrice: 0, outOfRange: 0, otherProduct: 0 };
     const ranked = rankOffers(
       merged,
       { price: product.price, currency: product.currency, url: product.url, title: product.title },
       convert,
+      undefined,
+      stats,
     ).slice(0, limit);
+    console.log(
+      `[related] ${country}: proveedores ${results.map((r) => `${r.providerId}=${r.source}/${r.offers.length}`).join(", ")} · ` +
+        `descartadas: misma tienda ${stats.sameStore}, sin tasa ${stats.noPrice}, fuera de ±40 % ${stats.outOfRange}, ` +
+        `otro producto ${stats.otherProduct} · quedaron ${ranked.length}`,
+    );
 
     outcomes.push({ country, replace, offers: ranked });
   }

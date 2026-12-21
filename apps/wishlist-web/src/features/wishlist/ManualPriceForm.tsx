@@ -58,7 +58,7 @@ export function ManualPriceForm({
 
   const id = `manual-${item.id}`;
   return (
-    <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3 border-t-pop border-outline pt-4" noValidate>
+    <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
       <Field label="Título (opcional)" htmlFor={`${id}-title`}>
         <TextInput
           id={`${id}-title`}

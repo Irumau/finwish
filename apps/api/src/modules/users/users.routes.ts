@@ -8,10 +8,18 @@ import {
   updateUserSchema,
   changePasswordSchema,
   changeEmailSchema,
+  NO_PASSWORD_CODE,
 } from "@finwish/shared-types";
 import argon2 from "argon2";
 import { revokeAllUserTokens } from "../auth/tokens.service";
 import { sendVerificationCode } from "../auth/verification.service";
+
+// Las cuentas creadas con Google no tienen contraseña: para esos cambios primero tienen que crear una.
+const NO_PASSWORD = {
+  code: NO_PASSWORD_CODE,
+  message:
+    "Tu cuenta entra con Google y todavía no tiene contraseña. Creá una desde \"¿Olvidaste tu contraseña?\" en la pantalla de acceso.",
+};
 
 export default async function userRoutes(app: FastifyInstance) {
   // Devuelve el usuario autenticado (identificado por su access token).
@@ -53,6 +61,8 @@ export default async function userRoutes(app: FastifyInstance) {
       if (!user) {
         return reply.code(404).send({ message: "Usuario no encontrado" });
       }
+
+      if (!user.passwordHash) return reply.code(400).send(NO_PASSWORD);
 
       const passwordMatches = await argon2.verify(
         user.passwordHash,
@@ -113,6 +123,8 @@ export default async function userRoutes(app: FastifyInstance) {
       if (!user) {
         return reply.code(404).send({ message: "Usuario no encontrado" });
       }
+
+      if (!user.passwordHash) return reply.code(400).send(NO_PASSWORD);
 
       const passwordMatches = await argon2.verify(
         user.passwordHash,

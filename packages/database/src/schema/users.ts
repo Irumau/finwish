@@ -10,7 +10,10 @@ export const users = pgTable(
     // uuid con valor aleatorio generado por PostgreSQL (gen_random_uuid()).
     id: uuid('id').primaryKey().defaultRandom(),
     email: varchar('email', { length: 255 }).notNull().unique(),
-    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    // null = cuenta creada con Google, sin contraseña propia (puede crear una con "Olvidé mi contraseña").
+    passwordHash: varchar('password_hash', { length: 255 }),
+    // Identificador estable de la cuenta de Google (claim `sub`). No cambia aunque cambie el correo de Google.
+    googleSub: varchar('google_sub', { length: 64 }).unique(),
     firstName: varchar('first_name', { length: 100 }).notNull(),
     lastName: varchar('last_name', { length: 100 }).notNull(),
     // Moneda base (ISO 4217) y país (ISO 3166): definen conversiones y tiendas prioritarias.

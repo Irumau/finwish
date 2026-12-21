@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ManualProductDataInput } from "@finwish/shared-types";
+import type { ManualProductDataInput, UpdateWishlistItemInput } from "@finwish/shared-types";
 import { api } from "../../services/api";
 
 export const itemsKey = ["wishlist", "items"] as const;
@@ -40,6 +40,14 @@ export function useRemoveItem() {
   });
 }
 
+export function useUpdateItem() {
+  const refresh = useRefreshItems();
+  return useMutation({
+    mutationFn: (vars: { id: string; input: UpdateWishlistItemInput }) => api.wishlist.update(vars.id, vars.input),
+    onSuccess: refresh,
+  });
+}
+
 export function useSetManualData() {
   const refresh = useRefreshItems();
   return useMutation({
@@ -62,5 +70,21 @@ export function useRetryScrape() {
   return useMutation({
     mutationFn: (id: string) => api.wishlist.retryScrape(id),
     onSuccess: refresh, // el producto pasa a PENDING y la lista empieza a consultar cada 3 s
+  });
+}
+
+const MAX_OFFER_POLLS = 6;
+
+/**
+ * Alternativas más baratas de un ítem. Al pedirlas, el API puede mandar al worker a buscarlas (`refreshing`):
+ * en ese caso se vuelve a preguntar cada 5 s, hasta 6 veces, para no insistir si la búsqueda no encuentra nada.
+ */
+export function useOffers(itemId: string) {
+  return useQuery({
+    queryKey: ["wishlist", "offers", itemId],
+    queryFn: () => api.wishlist.offers(itemId),
+    staleTime: 60_000,
+    refetchInterval: (query) =>
+      query.state.data?.refreshing && query.state.dataUpdateCount < MAX_OFFER_POLLS ? 5000 : false,
   });
 }

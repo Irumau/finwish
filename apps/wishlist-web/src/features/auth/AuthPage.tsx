@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   EMAIL_NOT_VERIFIED,
@@ -12,6 +12,7 @@ import { Notice } from "../../components/AuthShell";
 import { PasswordInput } from "../../components/PasswordInput";
 import { Button, Field, Select, TextInput } from "../../components/ui";
 import { AuthHero } from "./AuthHero";
+import { GoogleButton } from "./GoogleButton";
 import { COUNTRY_NAMES } from "../../lib/countries";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
@@ -44,6 +45,11 @@ export function AuthPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(arrived?.notice ?? null);
+
+  const showGoogleError = useCallback((message: string) => {
+    setNotice(null);
+    setFormError(message);
+  }, []);
 
   const set = (key: keyof typeof values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
 
@@ -223,6 +229,10 @@ export function AuthPage() {
               {busy ? "Un momento…" : mode === "login" ? "Entrar" : "Crear cuenta"}
             </Button>
           </form>
+
+          <div className="mt-4">
+            <GoogleButton mode={mode} onError={showGoogleError} />
+          </div>
 
           <p className="mt-4 text-center text-sm text-muted">
             FinWish no se conecta a tu banco: solo guarda lo que vos anotás.

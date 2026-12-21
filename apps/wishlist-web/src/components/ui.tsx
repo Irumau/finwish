@@ -1,5 +1,6 @@
 import type {
   AnchorHTMLAttributes,
+  TextareaHTMLAttributes,
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
@@ -33,6 +34,10 @@ const field =
 
 export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`${field} ${className}`} {...props} />;
+}
+
+export function TextArea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={`${field} min-h-[88px] resize-y py-2 ${className}`} {...props} />;
 }
 
 /**

@@ -7,18 +7,6 @@ import { CurrencyViewer } from "./CurrencyViewer";
 import { ItemCard } from "./ItemCard";
 import { useWishlistItems } from "./hooks";
 
-/**
- * La tarjeta destacada es la que más cerca está de lograrse: la meta sin completar con mayor avance.
- * Si ningún ítem tiene meta, se destaca el más reciente. (Cálculo solo para ordenar la pantalla.)
- */
-function pickFeatured(items: WishlistItemView[]): WishlistItemView | undefined {
-  const progress = (item: WishlistItemView) =>
-    item.goal ? Number(item.goal.saved) / Number(item.goal.targetAmount) : 0;
-  const [first, ...rest] = items.filter((item) => item.goal && !item.goal.reached);
-  if (!first) return items[0];
-  return rest.reduce((best, current) => (progress(current) > progress(best) ? current : best), first);
-}
-
 function summary(items: WishlistItemView[]): string {
   const total = `${items.length} ${items.length === 1 ? "producto" : "productos"}`;
   const buyable = items.filter((item) => item.trafficLight === "GREEN").length;
@@ -34,7 +22,6 @@ export function WishlistPage() {
   if (!user) return null;
 
   const items = data?.items ?? [];
-  const featured = pickFeatured(items);
 
   return (
     <AppShell>
@@ -71,13 +58,10 @@ export function WishlistPage() {
           <>
             <CurrencyViewer baseCurrency={user.currencyCode} />
             <h2 className="sr-only">Tus productos</h2>
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {featured ? <ItemCard item={featured} baseCurrency={user.currencyCode} featured /> : null}
-              {items
-                .filter((item) => item.id !== featured?.id)
-                .map((item) => (
-                  <ItemCard key={item.id} item={item} baseCurrency={user.currencyCode} />
-                ))}
+            <ul className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {items.map((item) => (
+                <ItemCard key={item.id} item={item} baseCurrency={user.currencyCode} />
+              ))}
             </ul>
           </>
         )}

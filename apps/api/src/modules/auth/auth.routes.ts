@@ -114,9 +114,10 @@ export default async function authRoutes(app: FastifyInstance) {
         return reply.code(401).send({ message: "Credenciales inválidas" });
       }
 
-      const passwordMatches = await argon2.verify(user.passwordHash, password);
+      // Cuenta creada con Google (sin contraseña): se verifica igual contra el hash falso para no delatarlo por el tiempo.
+      const passwordMatches = await argon2.verify(user.passwordHash ?? DUMMY_HASH, password);
 
-      if (!passwordMatches) {
+      if (!user.passwordHash || !passwordMatches) {
         await registerFailedLogin(email);
         return reply.code(401).send({ message: "Credenciales inválidas" });
       }

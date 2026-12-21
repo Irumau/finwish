@@ -21,6 +21,7 @@
     "bullmq": "latest",
     "drizzle-orm": "latest",
     "fastify": "latest",
+    "google-auth-library": "latest",
     "ioredis": "latest",
     "pg": "latest",
     "zod": "latest"

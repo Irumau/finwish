@@ -24,6 +24,11 @@ const schema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET debe tener al menos 32 caracteres'),
   ACCESS_TOKEN_TTL: z.string().default('15m'), // vida corta: si se filtra, caduca pronto
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  // ID de cliente OAuth de Google (público, no es un secreto). Vacío = el inicio con Google queda desactivado.
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .default('')
+    .transform((v) => v.trim()),
   // "http://a,http://b" -> ['http://a', 'http://b']
   WEB_ORIGINS: z
     .string()

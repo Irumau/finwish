@@ -17,6 +17,7 @@ import healthRoutes from "./modules/health/health.routes";
 import userRoutes from "./modules/users/users.routes";
 import authRoutes from "./modules/auth/auth.routes";
 import emailAuthRoutes from "./modules/auth/email-auth.routes";
+import googleAuthRoutes from "./modules/auth/google-auth.routes";
 import financeRoutes from "./modules/finance/finance.routes";
 import budgetRoutes from "./modules/finance/budget.routes";
 import savingGoalsRoutes from "./modules/wishlist/savings-goals.routes";
@@ -93,6 +94,7 @@ export function buildApp() {
   app.register(userRoutes, { prefix });
   app.register(authRoutes, { prefix });
   app.register(emailAuthRoutes, { prefix });
+  app.register(googleAuthRoutes, { prefix });
   app.register(financeRoutes, {prefix});
   app.register(budgetRoutes, {prefix});
   app.register(savingGoalsRoutes, {prefix});

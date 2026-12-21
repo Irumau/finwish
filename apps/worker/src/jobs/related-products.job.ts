@@ -20,13 +20,20 @@ const service = new OfferSearchService({
 });
 const slots = buildProviderSlots(new RedisCounters(redis));
 
+/** Salida anticipada: se deja registrado el motivo (sin esto, "no pasó nada" es imposible de diagnosticar). */
+function skip(productId: string, reason: string) {
+  console.log(`[related] omitido ${productId}: ${reason}`);
+  return { skipped: reason };
+}
+
 /**
  * Busca ofertas más baratas para un producto ya scrapeado y guarda el resultado final
  * (related_offers) por país. Los países salen de los usuarios que lo tienen en su wishlist,
  * limitados a OFFERS_COUNTRIES para no gastar cuota de proveedores en mercados sin usuarios de prueba.
  */
 export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
-  if (slots.length === 0) return { skipped: "sin proveedores configurados" };
+  console.log(`[related] recibido ${job.data.productId}`);
+  if (slots.length === 0) return skip(job.data.productId, "sin proveedores configurados");
 
   const [product] = await db.select().from(products).where(eq(products.id, job.data.productId));
   if (
@@ -36,10 +43,10 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
     product.currentPrice === null ||
     !product.currency
   ) {
-    return { skipped: "producto sin datos suficientes" };
+    return skip(job.data.productId, "producto sin datos suficientes");
   }
   const price = Number(product.currentPrice);
-  if (!Number.isFinite(price) || price <= 0) return { skipped: "precio inválido" };
+  if (!Number.isFinite(price) || price <= 0) return skip(job.data.productId, "precio inválido");
 
   const rows = await db
     .selectDistinct({ country: users.countryCode })
@@ -47,7 +54,7 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
     .innerJoin(users, eq(users.id, wishlistItems.userId))
     .where(eq(wishlistItems.productId, product.id));
   const countries = rows.map((r) => r.country.toUpperCase()).filter((c) => env.OFFERS_COUNTRIES.includes(c));
-  if (countries.length === 0) return { skipped: "sin usuarios en países habilitados" };
+  if (countries.length === 0) return skip(job.data.productId, "sin usuarios en países habilitados");
 
   const outcomes = await computeRelatedOffers({
     product: { title: product.title, url: product.url, price, currency: product.currency },

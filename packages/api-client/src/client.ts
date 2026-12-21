@@ -1,9 +1,12 @@
 import { z } from "zod";
 import {
   addContributionResponseSchema,
+  authConfigSchema,
+  googleLoginResponseSchema,
   addWishlistItemResponseSchema,
   createSavingsGoalResponseSchema,
   listContributionsResponseSchema,
+  offersResponseSchema,
   savingsGoalResponseSchema,
   listWishlistItemsResponseSchema,
   loginResponseSchema,
@@ -11,6 +14,7 @@ import {
   userSchema,
   wishlistItemResponseSchema,
   type CreateContributionInput,
+  type GoogleLoginInput,
   type CreateSavingsGoalInput,
   type CreateUserInput,
   type LoginUserInput,
@@ -153,6 +157,11 @@ export function createApiClient(options: ApiClientOptions) {
         request("/auth/forgot-password", messageResponseSchema, { method: "POST", body: { email }, auth: false }),
       resetPassword: (input: ResetPasswordInput) =>
         request("/auth/reset-password", messageResponseSchema, { method: "POST", body: input, auth: false }),
+      /** Si el servidor tiene configurado el inicio con Google, trae el ID de cliente (público) para el botón. */
+      config: () => request("/auth/config", authConfigSchema, { auth: false }),
+      /** Entra (o crea la cuenta) con el ID token que entrega el botón de Google. */
+      google: (input: GoogleLoginInput) =>
+        request("/auth/google", googleLoginResponseSchema, { method: "POST", body: input, auth: false }),
       logout: () => requestVoid("/auth/logout", { method: "POST", auth: false }),
       /** Pide un access token nuevo con la cookie de refresh (al abrir la app o recargar). */
       restoreSession: async () => {
@@ -190,6 +199,8 @@ export function createApiClient(options: ApiClientOptions) {
       add: (input: { url: string }) =>
         request("/wishlist/items", addWishlistItemResponseSchema, { method: "POST", body: input }),
       remove: (id: string) => requestVoid(`/wishlist/items/${id}`, { method: "DELETE" }),
+      /** Ofertas de otras tiendas para el producto, en el país del usuario. */
+      offers: (id: string) => request(`/wishlist/items/${id}/offers`, offersResponseSchema),
       /** Cambia datos del ítem; con `savingsGoalId` vincula o (con null) desvincula su meta de ahorro. */
       update: (id: string, input: UpdateWishlistItemInput) =>
         request(`/wishlist/items/${id}`, wishlistItemResponseSchema, { method: "PATCH", body: input }),

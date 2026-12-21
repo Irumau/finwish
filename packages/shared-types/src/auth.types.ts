@@ -98,6 +98,18 @@ export const loginResponseSchema = z.object({
   accessToken: z.string(),
 });
 
+// Inicio con Google: el cliente manda el ID token (JWT firmado por Google) que le entrega el botón oficial.
+export const googleLoginSchema = z.object({
+  credential: z.string().min(20).max(8192),
+});
+export const googleLoginResponseSchema = loginResponseSchema.extend({ isNewUser: z.boolean() });
+// Configuración pública que necesita la web para mostrar el botón (el ID de cliente no es secreto).
+export const authConfigSchema = z.object({ googleClientId: z.string().nullable() });
+export const NO_PASSWORD_CODE = "NO_PASSWORD";
+
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+export type GoogleLoginResponse = z.infer<typeof googleLoginResponseSchema>;
+export type AuthConfig = z.infer<typeof authConfigSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type LoginUserInput = z.infer<typeof loginUserSchema>;
 export type UpdateProfileInput = z.infer<typeof updateUserSchema>;

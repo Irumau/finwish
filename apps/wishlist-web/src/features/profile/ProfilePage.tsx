@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { SUPPORTED_COUNTRIES, SUPPORTED_CURRENCIES } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
@@ -15,7 +16,9 @@ export function ProfilePage() {
   const setUser = useAuth((s) => s.setUser);
   const queryClient = useQueryClient();
   const [leaving, setLeaving] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // Cuenta recién creada con Google: se abre la edición para que confirme país y moneda antes de cargar montos.
+  const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome === true;
+  const [editing, setEditing] = useState(welcome);
   const [countryCode, setCountryCode] = useState(user?.countryCode ?? "AR");
   const [currencyCode, setCurrencyCode] = useState(user?.currencyCode ?? "ARS");
   const [busy, setBusy] = useState(false);
@@ -79,6 +82,9 @@ export function ProfilePage() {
       </header>
 
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pt-5">
+        {welcome && !saved ? (
+          <Notice tone="ok">¡Bienvenido a FinWish! Confirmá tu país y tu moneda: cuando guardes montos, la moneda ya no se puede cambiar.</Notice>
+        ) : null}
         {saved ? <Notice tone="ok">Listo, guardamos tus cambios.</Notice> : null}
 
         {editing ? (

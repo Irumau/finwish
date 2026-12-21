@@ -32,6 +32,9 @@ const storeHosts = (offer: RawOffer): string[] => {
 /** Mismo sitio o uno es subdominio del otro (articulo.mercadolibre.com.ar ~ mercadolibre.com.ar). */
 const sameSite = (a: string, b: string) => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
 
+/** Cuántas ofertas descartó cada filtro. Sirve para explicar en el log por qué un producto se queda sin alternativas. */
+export type RankStats = { received: number; sameStore: number; noPrice: number; outOfRange: number; otherProduct: number };
+
 /**
  * Une las ofertas de todos los proveedores y deja las útiles (TRD 2.4):
  *  - convierte cada precio a la moneda del producto original para poder compararlos;
@@ -46,22 +49,37 @@ export function rankOffers(
   main: { price: number; currency: string; url?: string; title?: string },
   convert: ConvertFn,
   maxVariance = 0.4,
+  stats?: RankStats,
 ): RankedOffer[] {
   const mainHost = main.url ? host(main.url) : "";
   const ranked: RankedOffer[] = [];
 
+  if (stats) stats.received += offers.length;
+
   for (const offer of offers) {
-    if (mainHost && storeHosts(offer).some((h) => sameSite(h, mainHost))) continue;
+    if (mainHost && storeHosts(offer).some((h) => sameSite(h, mainHost))) {
+      if (stats) stats.sameStore++;
+      continue;
+    }
     const priceInMain =
       offer.currency === main.currency ? offer.price : convert(offer.price, offer.currency, main.currency);
-    if (priceInMain === null || !Number.isFinite(priceInMain) || priceInMain <= 0) continue;
+    if (priceInMain === null || !Number.isFinite(priceInMain) || priceInMain <= 0) {
+      if (stats) stats.noPrice++;
+      continue;
+    }
 
     const diffPct = (priceInMain - main.price) / main.price;
-    if (Math.abs(diffPct) > maxVariance) continue;
+    if (Math.abs(diffPct) > maxVariance) {
+      if (stats) stats.outOfRange++;
+      continue;
+    }
 
     // Sin título del original no se puede comparar: se deja pasar como "similar".
     const match = main.title ? classifyMatch(main.title, offer.title) : "similar";
-    if (!match) continue;
+    if (!match) {
+      if (stats) stats.otherProduct++;
+      continue;
+    }
 
     ranked.push({ ...offer, priceInMainCurrency: Math.round(priceInMain * 100) / 100, diffPct, match });
   }

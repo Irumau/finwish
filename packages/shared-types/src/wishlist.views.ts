@@ -126,3 +126,33 @@ export const addContributionResponseSchema = z.object({
 });
 
 export type ContributionView = z.infer<typeof contributionViewSchema>;
+
+export const OFFER_MATCHES = ["exact", "similar"] as const;
+
+/** Una oferta de otra tienda para el mismo producto (`exact`) o uno parecido (`similar`). */
+export const relatedOfferViewSchema = z.object({
+  storeName: z.string(),
+  title: z.string(),
+  url: z.string(),
+  imageUrl: z.string().nullable(),
+  /** Precio en la moneda de la tienda. */
+  price: money,
+  currency: z.string(),
+  /** El mismo precio en la moneda del usuario; null si no hay tasa de cambio disponible. */
+  priceInBaseCurrency: money.nullable(),
+  /** Relativo al producto guardado: -0.12 = 12 % más barata. */
+  diffPct: z.number(),
+  match: z.enum(OFFER_MATCHES),
+});
+
+/** GET /wishlist/items/:id/offers. `refreshing`: el worker está (re)calculando; conviene volver a pedir en unos segundos. */
+export const offersResponseSchema = z.object({
+  country: z.string(),
+  computedAt: z.string().nullable(),
+  refreshing: z.boolean(),
+  exact: z.array(relatedOfferViewSchema),
+  similar: z.array(relatedOfferViewSchema),
+});
+
+export type RelatedOfferView = z.infer<typeof relatedOfferViewSchema>;
+export type OffersResponse = z.infer<typeof offersResponseSchema>;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   createContributionSchema,
   createSavingsGoalSchema,
@@ -16,8 +16,6 @@ import {
 } from "./goal-hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
-type Mode = "idle" | "create" | "contribute" | "history";
-
 /** "1.250,50" o "1250.5" → número. Solo para validar; el API recibe el número ya limpio. */
 function parseAmount(raw: string): number {
   const text = raw.trim().replace(/\s/g, "");
@@ -28,81 +26,7 @@ function parseAmount(raw: string): number {
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
-/**
- * Metas de ahorro dentro de la tarjeta del deseo: crear una meta (ya vinculada al ítem), anotar aportes,
- * ver el historial y quitar la meta. Todo son anotaciones virtuales: no mueve dinero real.
- * Los importes están en la moneda base del usuario; el visor de moneda solo cambia cómo se muestran.
- */
-export function GoalSection({
-  item,
-  baseCurrency,
-  onOpenChange,
-}: {
-  item: WishlistItemView;
-  baseCurrency: string;
-  /** Avisa si hay un formulario o lista abiertos, para que la tarjeta pida más ancho en el celular. */
-  onOpenChange?: (open: boolean) => void;
-}) {
-  const [mode, setMode] = useState<Mode>("idle");
-  const { goal } = item;
-
-  useEffect(() => {
-    onOpenChange?.(mode !== "idle");
-    return () => onOpenChange?.(false);
-  }, [mode, onOpenChange]);
-
-  // Si la meta se crea o se quita, se cierra lo que estuviera abierto.
-  const goalId = goal?.id ?? null;
-  useEffect(() => {
-    setMode("idle");
-  }, [goalId]);
-
-  if (!goal) {
-    // Sin precio todavía no hay de dónde sacar el objetivo de la meta.
-    if (!item.priceInBaseCurrency) return null;
-    return mode === "create" ? (
-      <GoalForm item={item} baseCurrency={baseCurrency} onDone={() => setMode("idle")} />
-    ) : (
-      <div className="flex flex-col gap-1.5">
-        <p className="text-xs text-muted">Creá una meta de ahorro para ver el semáforo.</p>
-        <Button variant="plain" className="self-start" onClick={() => setMode("create")}>
-          Crear meta de ahorro
-        </Button>
-      </div>
-    );
-  }
-
-  const canContribute = goal.status === "ACTIVE";
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        {canContribute ? (
-          <Button
-            variant={mode === "contribute" ? "plain" : "primary"}
-            aria-expanded={mode === "contribute"}
-            onClick={() => setMode(mode === "contribute" ? "idle" : "contribute")}
-          >
-            Aportar
-          </Button>
-        ) : null}
-        <Button
-          variant="plain"
-          aria-expanded={mode === "history"}
-          onClick={() => setMode(mode === "history" ? "idle" : "history")}
-        >
-          {mode === "history" ? "Ocultar aportes" : "Ver aportes"}
-        </Button>
-      </div>
-      {goal.reached ? <p className="text-xs font-semibold text-ink">¡Meta alcanzada! Ya podés comprarlo.</p> : null}
-      {mode === "contribute" ? (
-        <ContributionForm goalId={goal.id} remaining={goal.remaining} baseCurrency={baseCurrency} onDone={() => setMode("idle")} />
-      ) : null}
-      {mode === "history" ? <ContributionList goalId={goal.id} baseCurrency={baseCurrency} /> : null}
-    </div>
-  );
-}
-
-function GoalForm({
+export function GoalForm({
   item,
   baseCurrency,
   onDone,
@@ -145,7 +69,7 @@ function GoalForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 border-t-pop border-outline pt-3">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
       <Field label="Nombre de la meta" htmlFor={`${id}-name`}>
         <TextInput id={`${id}-name`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -177,7 +101,7 @@ function GoalForm({
   );
 }
 
-function ContributionForm({
+export function ContributionForm({
   goalId,
   remaining,
   baseCurrency,
@@ -216,7 +140,7 @@ function ContributionForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 border-t-pop border-outline pt-3">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
       <Field label="Monto del aporte" htmlFor={`${id}-amount`}>
         <TextInput
           id={`${id}-amount`}
@@ -246,7 +170,7 @@ function ContributionForm({
   );
 }
 
-function ContributionList({ goalId, baseCurrency }: { goalId: string; baseCurrency: string }) {
+export function ContributionList({ goalId, baseCurrency }: { goalId: string; baseCurrency: string }) {
   const { data, isPending, isError } = useContributions(goalId, true);
   const remove = useRemoveContribution();
   const money = useDisplayMoney(baseCurrency);
@@ -265,7 +189,7 @@ function ContributionList({ goalId, baseCurrency }: { goalId: string; baseCurren
   }
 
   return (
-    <ul className="flex flex-col divide-y-2 divide-outline border-t-pop border-outline">
+    <ul className="flex flex-col divide-y-2 divide-outline">
       {data.contributions.map((c) => (
         <li key={c.id} className="flex items-center justify-between gap-2 py-2">
           <div className="min-w-0">
@@ -313,12 +237,13 @@ export function RemoveGoalButton({ goalId }: { goalId: string }) {
     <>
       <Button
         variant="danger"
+        className="w-full"
         disabled={remove.isPending}
         onClick={() => remove.mutate(goalId, { onError: (e) => setError(messageOf(e, "No se pudo quitar la meta.")) })}
       >
         Sí, quitar meta y aportes
       </Button>
-      <Button variant="plain" onClick={() => setConfirming(false)}>
+      <Button variant="plain" className="w-full" onClick={() => setConfirming(false)}>
         Cancelar
       </Button>
       {error ? (
@@ -328,7 +253,7 @@ export function RemoveGoalButton({ goalId }: { goalId: string }) {
       ) : null}
     </>
   ) : (
-    <Button variant="plain" onClick={() => setConfirming(true)}>
+    <Button variant="plain" className="w-full" onClick={() => setConfirming(true)}>
       Quitar meta
     </Button>
   );
