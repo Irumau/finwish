@@ -43,7 +43,7 @@ export function OffersSheet({
   const searching = data?.refreshing === true && total === 0 && !offers.gaveUp;
   const store = item.product.storeName ?? hostnameOf(item.product.url);
   const title = item.manual?.title || item.product.title || "este producto";
-  const actions: OfferActionsContext = { itemId: item.id, currentTitle: title, onReplaced: onClose };
+  const actions: OfferActionsContext = { itemId: item.id, currentTitle: title, goalTarget: item.goal?.targetAmount ?? null, onReplaced: onClose };
 
   return (
     <Sheet title="Alternativas más baratas" subtitle={`Para: ${title}`} onClose={onClose}>
@@ -196,7 +196,7 @@ function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; b
           {diff.text}
         </span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <OfferActions url={offer.url} actions={actions} />
+          <OfferActions url={offer.url} actions={actions} offer={offer} baseCurrency={baseCurrency} />
           {href ? (
             <LinkButton href={href} target="_blank" rel="noreferrer noopener" className="text-sm">
               {isGoogleShoppingUrl(offer.url) ? "Ver en Google Shopping" : "Ver en la tienda"}
@@ -212,6 +212,8 @@ type OfferActionsContext = {
   /** El deseo desde el que se están mirando las alternativas. */
   itemId: string;
   currentTitle: string;
+  /** Objetivo actual de la meta del deseo (en la moneda del usuario); null si no tiene meta. */
+  goalTarget: string | null;
   /** Se llama cuando el deseo actual fue reemplazado (ya no existe): cierra la hoja. */
   onReplaced: () => void;
 };
@@ -224,10 +226,22 @@ type OfferActionsContext = {
  * El servidor toma los datos de la oferta guardada; acá solo se le dice cuál (su URL).
  * Si la URL ya está en la lista (se compara normalizada, igual que hace la API) se muestra como agregada.
  */
-function OfferActions({ url, actions }: { url: string; actions: OfferActionsContext }) {
+function OfferActions({
+  url,
+  actions,
+  offer,
+  baseCurrency,
+}: {
+  url: string;
+  actions: OfferActionsContext;
+  offer: RelatedOfferView;
+  baseCurrency: string;
+}) {
   const adopt = useAdoptOffer(actions.itemId);
   const items = useWishlistItems();
+  const money = useDisplayMoney(baseCurrency);
   const [confirming, setConfirming] = useState(false);
+  const [adjust, setAdjust] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Misma identidad que usa la API: para Google Shopping es el catalogid, no el texto de la búsqueda
@@ -241,6 +255,12 @@ function OfferActions({ url, actions }: { url: string; actions: OfferActionsCont
   const offerIdentity = identityOf(url);
   const inList = offerIdentity !== null && (items.data?.items.some((i) => identityOf(i.product.url) === offerIdentity) ?? false);
 
+  // Si el precio nuevo se aleja más de un 10 % del objetivo de la meta, se ofrece ajustarlo (viene tildado)
+  const goalNow = actions.goalTarget === null ? null : Number(actions.goalTarget);
+  const offerNow = offer.priceInBaseCurrency === null ? null : Number(offer.priceInBaseCurrency);
+  const suggestGoalChange =
+    goalNow !== null && offerNow !== null && goalNow > 0 && Math.abs(offerNow - goalNow) / goalNow > 0.1;
+
   if (safeHttpUrl(url) === null) return null; // sin enlace seguro no se ofrece guardarla
   if (inList || adopt.isSuccess) {
     return <span className="text-sm font-bold">Ya está en tu lista ✓</span>;
@@ -249,7 +269,7 @@ function OfferActions({ url, actions }: { url: string; actions: OfferActionsCont
   function run(mode: "add" | "replace") {
     setError(null);
     adopt.mutate(
-      { url, mode },
+      { url, mode, ...(mode === "replace" && suggestGoalChange ? { adjustGoalTarget: adjust } : {}) },
       {
         onSuccess: () => {
           if (mode === "replace") actions.onReplaced();
@@ -269,6 +289,19 @@ function OfferActions({ url, actions }: { url: string; actions: OfferActionsCont
           <p className="text-sm font-semibold">
             Vas a cambiar «{actions.currentTitle}» por esta oferta. Tu meta de ahorro y sus aportes pasan al deseo nuevo.
           </p>
+          {suggestGoalChange && goalNow !== null && offerNow !== null ? (
+            <label className="flex min-h-touch items-start gap-2 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={adjust}
+                onChange={(e) => setAdjust(e.target.checked)}
+                className="mt-1 h-5 w-5 shrink-0"
+              />
+              <span>
+                Ajustar el objetivo de la meta de {money.format(String(goalNow))} a {money.format(String(offerNow))}, el precio de esta oferta.
+              </span>
+            </label>
+          ) : null}
           <div className="flex gap-2">
             <Button className="flex-1 text-sm" disabled={adopt.isPending} onClick={() => run("replace")}>
               {adopt.isPending ? "Reemplazando…" : "Sí, reemplazar"}

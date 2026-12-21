@@ -85,6 +85,8 @@ export const ADOPT_OFFER_MODES = ["add", "replace"] as const;
 export const adoptOfferSchema = z.object({
   url: z.string().max(2048),
   mode: z.enum(ADOPT_OFFER_MODES),
+  /** Solo con `replace`: poner como objetivo de la meta el precio de la oferta (convertido a la moneda del usuario). */
+  adjustGoalTarget: z.boolean().optional(),
 });
 
 export const listWishlistItemsQuerySchema = z.object({

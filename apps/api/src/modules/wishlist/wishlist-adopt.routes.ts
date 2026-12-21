@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq, isNull } from "drizzle-orm";
-import { db, productPriceHistory, products, relatedOffers, users, wishlistItems } from "@finwish/database";
+import { db, productPriceHistory, products, relatedOffers, savingsGoals, users, wishlistItems } from "@finwish/database";
 import { adoptOfferSchema, idParamSchema } from "@finwish/shared-types";
 import { authenticate } from "../auth/authenticate";
 import { getRatesSafe } from "../currency/currency.service";
+import { convertCents } from "../currency/convert";
+import { fromCents, toCents } from "../../lib/money";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { hashProductUrl, normalizeUrl } from "../../lib/url";
 import { enqueueRelatedProducts } from "../../queues/related-products.queue";
@@ -30,7 +32,7 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
       if (!body.success) return reply.code(400).send({ details: body.error.issues });
 
       const userId = request.user.sub;
-      const { url, mode } = body.data;
+      const { url, mode, adjustGoalTarget } = body.data;
 
       // El ítem de origen debe ser del usuario: si no, 404 (no se revela que existe)
       const [origin] = await db
@@ -144,6 +146,20 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
 
       const productId = product.id; // dentro de la transacción TypeScript pierde la certeza de que no es undefined
       const keep = mode === "replace" ? origin.item : null;
+
+      // Nuevo objetivo de la meta (opcional): el precio de la oferta en la moneda del usuario, calculado acá con la
+      // oferta guardada y las tasas del servidor; el cliente solo pide el ajuste, nunca manda el monto.
+      const rates = await getRatesSafe();
+      let newGoalTarget: string | null = null;
+      if (keep?.savingsGoalId && adjustGoalTarget) {
+        const cents =
+          offer.currency === origin.currencyCode
+            ? toCents(offer.price)
+            : rates
+              ? convertCents(toCents(offer.price), offer.currency, origin.currencyCode, rates)
+              : null;
+        if (cents !== null && cents > 0) newGoalTarget = fromCents(cents);
+      }
       let newItemId: string;
       try {
         newItemId = await db.transaction(async (tx) => {
@@ -168,6 +184,12 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
             })
             .returning({ id: wishlistItems.id });
           if (!created) throw new Error("No se pudo crear el ítem");
+          if (keep?.savingsGoalId && newGoalTarget) {
+            await tx
+              .update(savingsGoals)
+              .set({ targetAmount: newGoalTarget, updatedAt: new Date() })
+              .where(and(eq(savingsGoals.id, keep.savingsGoalId), eq(savingsGoals.userId, userId)));
+          }
           return created.id;
         });
       } catch (error) {
@@ -182,7 +204,7 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
         request.log.error({ err: error }, "No se pudo encolar la búsqueda de ofertas");
       }
 
-      const view = await findItemView(newItemId, userId, origin.currencyCode, await getRatesSafe());
+      const view = await findItemView(newItemId, userId, origin.currencyCode, rates);
       return reply.code(201).send({
         message: mode === "replace" ? "Deseo reemplazado" : "Ítem agregado a la wishlist",
         item: view,
