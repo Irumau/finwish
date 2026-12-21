@@ -3,6 +3,7 @@ import type {
   TextareaHTMLAttributes,
   ButtonHTMLAttributes,
   InputHTMLAttributes,
+  KeyboardEvent,
   ReactNode,
   SelectHTMLAttributes,
 } from "react";
@@ -125,5 +126,73 @@ export function Checkbox({
       </span>
       <span className="min-w-0">{children}</span>
     </label>
+  );
+}
+
+/**
+ * Selector de pestañas del estilo Pop (Entrar / Crear cuenta, Pendientes / Comprados): una pastilla en un riel
+ * `track` con borde grueso; la pestaña activa se pinta de rosa. Es una lista de pestañas real (role="tablist"):
+ * flechas izquierda/derecha para moverse, Inicio/Fin para ir a los extremos, y solo la activa entra con Tab.
+ * Cada pestaña mide al menos 44 px de alto. El panel que controla debe llevar `id={`${idPrefix}-panel`}`.
+ */
+export function SegmentedTabs<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  idPrefix,
+  className = "",
+}: {
+  value: T;
+  onChange: (next: T) => void;
+  options: ReadonlyArray<{ value: T; label: ReactNode }>;
+  label: string;
+  idPrefix: string;
+  className?: string;
+}) {
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = options.length - 1;
+    const target =
+      event.key === "ArrowRight" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
+      : event.key === "Home" ? 0
+      : event.key === "End" ? last
+      : null;
+    const next = target === null ? undefined : options[target];
+    if (!next) return;
+    event.preventDefault();
+    onChange(next.value);
+    document.getElementById(`${idPrefix}-tab-${next.value}`)?.focus();
+  };
+
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      className={`grid gap-1 rounded-button border-pop border-outline bg-track p-1 ${className}`}
+    >
+      {options.map((option, index) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            id={`${idPrefix}-tab-${option.value}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls={`${idPrefix}-panel`}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(option.value)}
+            onKeyDown={(event) => move(event, index)}
+            className={`min-h-touch rounded-chip border-pop px-2 text-sm font-bold outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-purple ${
+              active ? "border-outline bg-brand-pink text-on-pink" : "hover-soft border-transparent text-muted"
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

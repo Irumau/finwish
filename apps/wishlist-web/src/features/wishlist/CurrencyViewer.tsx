@@ -6,20 +6,18 @@ import { useRates } from "./useDisplayMoney";
 /**
  * "Ver precios en…": cambia solo cómo se muestran los importes. No toca la moneda del perfil
  * ni nada guardado. Los valores convertidos son aproximados (tasas del día).
- * Es un control secundario: una sola fila, sin tarjeta, para no empujar la lista hacia abajo.
+ * Es un control secundario: una sola fila, sin tarjeta ni texto aclaratorio (la atribución de las tasas va al pie de la
+ * página, ver `RatesCredit`). Solo avisa si no hay tasas.
  */
 export function CurrencyViewer({ baseCurrency }: { baseCurrency: string }) {
   const viewCurrency = useViewCurrency((s) => s.viewCurrency);
   const setViewCurrency = useViewCurrency((s) => s.setViewCurrency);
-  const { data, isError, isPending } = useRates();
+  const { isError, isPending } = useRates();
   const current = viewCurrency ?? baseCurrency;
-  const updated = data
-    ? new Date(data.updatedAt).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    : null;
 
   return (
-    <section aria-label="Moneda de visualización" className="mb-4 flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-3 md:justify-start">
+    <section aria-label="Moneda de visualización" className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3 md:justify-end">
         <label htmlFor="viewCurrency" className="font-bold text-ink">
           Ver precios en
         </label>
@@ -38,16 +36,23 @@ export function CurrencyViewer({ baseCurrency }: { baseCurrency: string }) {
           </Select>
         </div>
       </div>
-      <p className="text-xs text-muted">
-        {isError
-          ? "Ahora no hay tasas de cambio disponibles. Probá de nuevo más tarde. "
-          : viewCurrency && updated
-            ? `Solo cambia cómo ves los precios; tus datos siguen en ${baseCurrency}. Valores aproximados, tasas del ${updated}${data?.stale ? " (últimas disponibles)" : ""}. `
-            : "Solo cambia cómo ves los precios; no modifica tu moneda ni tus datos. "}
-        <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="font-bold text-brand-link underline">
-          Tasas por ExchangeRate-API
-        </a>
-      </p>
+      {isError ? (
+        <p role="status" className="text-xs text-muted">
+          Ahora no hay tasas de cambio disponibles. Probá de nuevo más tarde.
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+/** Atribución de las tasas de cambio (la pide ExchangeRate-API); va al pie de la lista. */
+export function RatesCredit() {
+  return (
+    <p className="mt-8 pb-2 text-center text-xs text-muted">
+      Tasas de cambio por{" "}
+      <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="font-bold text-brand-link underline">
+        ExchangeRate-API
+      </a>
+    </p>
   );
 }

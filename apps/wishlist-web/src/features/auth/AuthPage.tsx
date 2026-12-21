@@ -10,7 +10,7 @@ import {
 import { ApiError } from "@finwish/api-client";
 import { Notice } from "../../components/AuthShell";
 import { PasswordInput } from "../../components/PasswordInput";
-import { Button, Field, Select, TextInput } from "../../components/ui";
+import { Button, Field, SegmentedTabs, Select, TextInput } from "../../components/ui";
 import { AuthHero } from "./AuthHero";
 import { GoogleButton } from "./GoogleButton";
 import { COUNTRY_NAMES } from "../../lib/countries";
@@ -104,39 +104,39 @@ export function AuthPage() {
   const invalid = (key: string) => (fieldErrors[key] ? true : undefined);
   const described = (key: string) => (fieldErrors[key] ? `${key}-error` : undefined);
 
-  const tab = (target: Mode, label: string) => (
-    <button
-      type="button"
-      aria-pressed={mode === target}
-      onClick={() => {
-        setMode(target);
-        setFieldErrors({});
-        setFormError(null);
-      }}
-      className={`min-h-[44px] rounded-chip border-pop text-sm font-bold ${
-        mode === target ? "border-outline bg-brand-pink text-on-pink" : "hover-soft border-transparent text-muted"
-      }`}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <div className="min-h-screen bg-bg md:grid md:grid-cols-2">
       <AuthHero />
 
       <main className="px-5 pb-10 md:flex md:items-center md:justify-center md:p-10">
         <div className="relative mx-auto -mt-10 w-full max-w-md rounded-card border-pop border-outline bg-surface p-5 shadow-pop md:mt-0">
-          <div role="group" aria-label="Acceso" className="grid grid-cols-2 gap-1 rounded-button border-pop border-outline bg-track p-1">
-            {tab("login", "Entrar")}
-            {tab("register", "Crear cuenta")}
-          </div>
+          <SegmentedTabs<Mode>
+            label="Acceso"
+            idPrefix="auth"
+            value={mode}
+            onChange={(target) => {
+              setMode(target);
+              setFieldErrors({});
+              setFormError(null);
+            }}
+            options={[
+              { value: "login", label: "Entrar" },
+              { value: "register", label: "Crear cuenta" },
+            ]}
+          />
 
           <h2 className="mt-5 font-display text-2xl font-extrabold text-ink">
             {mode === "login" ? "Qué bueno verte de nuevo" : "Empecemos con tu cuenta"}
           </h2>
 
-          <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+          <form
+            id="auth-panel"
+            role="tabpanel"
+            aria-labelledby={`auth-tab-${mode}`}
+            onSubmit={onSubmit}
+            noValidate
+            className="mt-4 flex flex-col gap-4"
+          >
             {mode === "register" ? (
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Nombre" htmlFor="firstName" error={err("firstName")}>

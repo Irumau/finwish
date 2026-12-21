@@ -11,11 +11,11 @@ import { EditItemForm } from "./EditItemForm";
 import { ContributionForm, ContributionList, GoalForm, RemoveGoalButton } from "./GoalSection";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { OffersSheet } from "./OffersSheet";
-import { useClearManualData, useRemoveItem, useRetryScrape } from "./hooks";
+import { useClearManualData, useRemoveItem, useRetryScrape, useUpdateItem } from "./hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
 /** Qué hoja está abierta. Todo lo que no cabe en la tarjeta se hace en una hoja, para que todas las tarjetas midan lo mismo. */
-type SheetName = "offers" | "options" | "goal-create" | "contribute" | "history" | "edit" | "manual";
+type SheetName = "offers" | "purchase" | "options" | "goal-create" | "contribute" | "history" | "edit" | "manual";
 
 /**
  * Tarjeta de un deseo. Todas tienen el mismo tamaño y la misma estructura:
@@ -28,9 +28,11 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
   const clearManual = useClearManualData();
   const remove = useRemoveItem();
   const retry = useRetryScrape();
+  const update = useUpdateItem();
   const money = useDisplayMoney(baseCurrency);
 
   const { product, goal } = item;
+  const purchased = item.status === "PURCHASED";
   const isManual = item.priceSource === "MANUAL";
   const pending = product.scrapeStatus === "PENDING";
   const needsPrice = item.needsManualInput && item.priceSource === null;
@@ -60,16 +62,20 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
       : null;
 
   // ---- Botones: una acción principal (arriba) y una fila de dos (abajo) ----
-  const canOffers = product.scrapeStatus === "COMPLETED" && item.priceInBaseCurrency !== null;
-  const primary = needsPrice
+  const canOffers = !purchased && product.scrapeStatus === "COMPLETED" && item.priceInBaseCurrency !== null;
+  const primary = purchased
+    ? null
+    : needsPrice
     ? { label: "Cargar precio", open: "manual" as const }
     : !goal && item.priceInBaseCurrency
       ? { label: "Crear meta", open: "goal-create" as const }
       : goal && goal.status === "ACTIVE" && !goal.reached
         ? { label: "Aportar", open: "contribute" as const }
-        : null;
+        : goal?.reached
+          ? { label: "Marcar comprado", open: "purchase" as const }
+          : null;
 
-  const secondary = needsPrice ? (
+  const secondary = purchased ? null : needsPrice ? (
     <Button
       variant="plain"
       className="w-full !px-2 text-sm"
@@ -92,6 +98,35 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
 
   // ---- Contenido de la hoja abierta ----
   const sheets: Record<Exclude<SheetName, "offers">, { title: string; body: ReactNode }> = {
+    purchase: {
+      title: purchased ? "Volver a mis deseos" : "Marcar como comprado",
+      body: (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-semibold text-ink">
+            {purchased
+              ? "El producto vuelve a tu lista de deseos y deja de figurar como comprado."
+              : "El producto pasa a «Comprados» y deja de buscarse su precio. Si tenés una meta, queda completada. Lo podés deshacer cuando quieras."}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              disabled={update.isPending}
+              onClick={() => update.mutate({ id: item.id, input: { status: purchased ? "SAVING" : "PURCHASED" } }, { onSuccess: close })}
+            >
+              {update.isPending ? "Guardando…" : purchased ? "Sí, volver" : "Sí, lo compré"}
+            </Button>
+            <Button variant="plain" className="flex-1" disabled={update.isPending} onClick={close}>
+              Cancelar
+            </Button>
+          </div>
+          {update.isError ? (
+            <p role="alert" className="text-sm font-semibold text-ink">
+              {update.error instanceof ApiError ? update.error.message : "No se pudo guardar el cambio."}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
     options: {
       title: "Opciones",
       body: (
@@ -99,15 +134,20 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
           <LinkButton href={product.url} target="_blank" rel="noreferrer noopener" className="w-full">
             {fromOffer ? "Ver en Google Shopping" : "Ver en la tienda"}
           </LinkButton>
-          <Button variant="plain" className="w-full" onClick={() => setSheet("edit")}>
-            Editar deseo
+          <Button variant="plain" className="w-full" onClick={() => setSheet("purchase")}>
+            {purchased ? "Volver a mis deseos" : "Marcar como comprado"}
           </Button>
+          {purchased ? null : (
+            <Button variant="plain" className="w-full" onClick={() => setSheet("edit")}>
+              Editar deseo
+            </Button>
+          )}
           {goal ? (
             <Button variant="plain" className="w-full" onClick={() => setSheet("history")}>
               Ver aportes
             </Button>
           ) : null}
-          {isManual ? (
+          {isManual && !purchased ? (
             <>
               <Button variant="plain" className="w-full" onClick={() => setSheet("manual")}>
                 Editar precio
@@ -127,7 +167,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
               ) : null}
             </>
           ) : null}
-          {goal ? <RemoveGoalButton goalId={goal.id} /> : null}
+          {goal && !purchased ? <RemoveGoalButton goalId={goal.id} /> : null}
           {confirmingRemove ? (
             <>
               <Button variant="danger" className="w-full" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>
@@ -202,7 +242,18 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
         )}
       </div>
 
-      <div className="min-h-[26px]">{item.trafficLight ? <TrafficLightSticker light={item.trafficLight} /> : null}</div>
+      <div className="min-h-[26px]">
+        {purchased ? (
+          <span className="inline-flex items-center gap-1 rounded-chip border-pop border-outline bg-semaphore-green px-2 py-0.5 text-xs font-bold text-on-pink">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            Comprado
+          </span>
+        ) : item.trafficLight ? (
+          <TrafficLightSticker light={item.trafficLight} />
+        ) : null}
+      </div>
 
       <div className="mt-auto flex flex-col gap-2 pt-1">
         {primary ? (

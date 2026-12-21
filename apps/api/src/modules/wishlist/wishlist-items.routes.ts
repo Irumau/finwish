@@ -259,7 +259,7 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
 
       // 1. El ítem debe ser del usuario
       const [existing] = await db
-        .select({ id: wishlistItems.id })
+        .select({ id: wishlistItems.id, savingsGoalId: wishlistItems.savingsGoalId })
         .from(wishlistItems)
         .where(
           and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)),
@@ -305,6 +305,17 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
           .where(
             and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)),
           );
+
+        // Comprado -> su meta pasa a COMPLETED; si se deshace (vuelve a SAVING) y la meta seguía COMPLETED, vuelve a ACTIVE.
+        // Una meta ARCHIVED no se toca. (Si en el mismo pedido se desvincula la meta, no hay nada que sincronizar.)
+        const goalId = rest.savingsGoalId === undefined ? existing.savingsGoalId : rest.savingsGoalId;
+        if (goalId && (rest.status === "PURCHASED" || rest.status === "SAVING")) {
+          const [from, to] = rest.status === "PURCHASED" ? (["ACTIVE", "COMPLETED"] as const) : (["COMPLETED", "ACTIVE"] as const);
+          await db
+            .update(savingsGoals)
+            .set({ status: to, updatedAt: new Date() })
+            .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, userId), eq(savingsGoals.status, from)));
+        }
       } catch (error) {
         if (isUniqueViolation(error)) {
           return reply
