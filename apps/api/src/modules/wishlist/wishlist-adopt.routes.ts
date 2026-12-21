@@ -5,7 +5,7 @@ import { adoptOfferSchema, idParamSchema } from "@finwish/shared-types";
 import { authenticate } from "../auth/authenticate";
 import { getRatesSafe } from "../currency/currency.service";
 import { isUniqueViolation } from "../../lib/db-errors";
-import { hashUrl, normalizeUrl } from "../../lib/url";
+import { hashProductUrl, normalizeUrl } from "../../lib/url";
 import { enqueueRelatedProducts } from "../../queues/related-products.queue";
 import { findItemView } from "./wishlist.queries";
 
@@ -72,7 +72,7 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
       } catch {
         return reply.code(422).send({ message: "El enlace de la oferta no es válido" });
       }
-      const urlHash = hashUrl(normalizedUrl);
+      const urlHash = hashProductUrl(offer.url); // misma identidad aunque la ficha de Google venga de otra búsqueda
       if (urlHash === origin.productUrlHash) {
         return reply.code(409).send({ message: "Esa oferta es el mismo producto que ya tenés" });
       }

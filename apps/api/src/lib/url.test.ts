@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hashUrl, normalizeUrl } from "./url";
+import { googleShoppingKey, isGoogleShoppingUrl } from "@finwish/shared-types";
+import { hashProductUrl, hashUrl, normalizeUrl } from "./url";
 
 describe("normalizeUrl: Amazon", () => {
   const canonical = "https://www.amazon.com/dp/B0CHHSFMRL";
@@ -81,5 +82,38 @@ describe("normalizeUrl: otras tiendas", () => {
       normalizeUrl(raw),
       "https://arg.shein.com/Bonvoyette-Elegant-Women-s-Square-Neck-Shell-Pattern-Backless-Dress-Cover-Up-For-Vacation-p-580192397.html",
     );
+  });
+});
+
+describe("Google Shopping", () => {
+  const card = (q: string, extra = "") =>
+    `https://www.google.com/search?ibp=oshop&q=${q}&prds=imageDocid%3A5781928462896631924%2Ccatalogid%3A8406049283864842336%2Cproductid%3A5973650583062021889%2Cmid%3A576462898588727795&pvorigin=25&hl=es&gl=ar&shem=damc&source=sh%2Fx%2Fprdct%2Fhdr%2Fm1%2F1${extra}`;
+
+  it("el mismo producto hallado con otra búsqueda tiene el mismo hash", () => {
+    const a = hashProductUrl(card("Monitor+Xiaomi+A24i+2026"));
+    const b = hashProductUrl(card("xiaomi+a24i+monitor+24", "&pvt=hg"));
+    assert.equal(a, b);
+  });
+  it("otro catalogid es otro producto", () => {
+    const other = card("x").replace("8406049283864842336", "1111111111111111111");
+    assert.notEqual(hashProductUrl(card("x")), hashProductUrl(other));
+  });
+  it("sin catalogid usa productid", () => {
+    const only = "https://www.google.com/search?ibp=oshop&q=a&prds=productid%3A5973650583062021889";
+    assert.equal(googleShoppingKey(only), "google-shopping:productid:5973650583062021889");
+  });
+  it("una búsqueda común de Google no es una ficha", () => {
+    assert.equal(isGoogleShoppingUrl("https://www.google.com/search?q=monitor"), false);
+    assert.equal(googleShoppingKey("https://www.google.com/search?q=monitor"), null);
+  });
+  it("la URL guardada pierde el ruido de navegación pero sigue siendo abrible", () => {
+    const out = normalizeUrl(card("Monitor"));
+    assert.ok(out.startsWith("https://www.google.com/search?"));
+    assert.ok(out.includes("prds=") && out.includes("ibp=oshop"));
+    for (const noise of ["pvorigin", "shem", "source="]) assert.ok(!out.includes(noise));
+  });
+  it("las URL de otras tiendas conservan su hash de siempre", () => {
+    const url = "https://www.amazon.com/dp/B0CHHSFMRL";
+    assert.equal(hashProductUrl(url), hashUrl(normalizeUrl(url)));
   });
 });

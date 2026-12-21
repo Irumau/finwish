@@ -17,6 +17,48 @@ const TEMU_HOST = /(^|\.)temu\.com$/i;
 const TEMU_PATH_ID = /-g-(\d+)\.html$/i;
 const TEMU_REGION = /^\/([a-z]{2})(?:\/|$)/i;
 
+const GOOGLE_HOST = /(^|\.)google\.[a-z.]+$/i;
+/** Parámetros de una ficha de Google Shopping que solo describen desde dónde se llegó. */
+const GOOGLE_SHOPPING_NOISE = ["pvorigin", "shem", "shndl", "source", "pvt"];
+
+function parseGoogleShopping(raw: string): URL | null {
+  try {
+    const url = new URL(raw);
+    const isShoppingCard = GOOGLE_HOST.test(url.hostname) && url.pathname === "/search" && url.searchParams.get("ibp") === "oshop";
+    return isShoppingCard ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ¿Es la ficha de un producto en Google Shopping (lo que entrega Bright Data como enlace de una oferta)? */
+export const isGoogleShoppingUrl = (raw: string): boolean => parseGoogleShopping(raw) !== null;
+
+/**
+ * Identidad de un producto de Google Shopping: su `catalogid` (o, si falta, `productid`), que viene dentro de
+ * `prds`. El texto de la búsqueda (`q`) NO sirve: el mismo producto encontrado con otra búsqueda es el mismo.
+ * Devuelve null si no es una ficha de Google Shopping o no trae ninguno de los dos identificadores.
+ */
+export function googleShoppingKey(raw: string): string | null {
+  const url = parseGoogleShopping(raw);
+  const prds = url?.searchParams.get("prds");
+  if (!prds) return null;
+  const fields = new Map(prds.split(",").map((part) => part.split(":", 2) as [string, string | undefined]));
+  for (const name of ["catalogid", "productid"] as const) {
+    const value = fields.get(name);
+    if (value && /^\d{5,25}$/.test(value)) return `google-shopping:${name}:${value}`;
+  }
+  return null;
+}
+
+/**
+ * Lo que se hashea para saber si dos enlaces son el MISMO producto: la identidad de Google Shopping si la hay,
+ * y si no, la URL normalizada (igual que siempre, así los hashes ya guardados no cambian).
+ */
+export function productIdentity(raw: string): string {
+  return googleShoppingKey(raw) ?? normalizeProductUrl(raw);
+}
+
 /**
  * Normaliza una URL para deduplicar productos: el mismo producto compartido desde distintos
  * lugares (con parámetros de seguimiento, otro idioma, otro orden) debe dar la MISMA URL.
@@ -58,6 +100,12 @@ export function normalizeProductUrl(raw: string): string {
       const region = TEMU_REGION.exec(url.pathname)?.[1]?.toLowerCase();
       return `https://www.temu.com/${region ? `${region}/` : ""}goods.html?goods_id=${id}`;
     }
+  }
+
+  if (parseGoogleShopping(url.toString())) {
+    for (const key of GOOGLE_SHOPPING_NOISE) url.searchParams.delete(key);
+    url.searchParams.sort();
+    return url.toString();
   }
 
   if (MERCADOLIBRE_HOST.test(url.hostname)) url.search = "";

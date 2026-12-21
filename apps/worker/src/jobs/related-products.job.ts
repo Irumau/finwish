@@ -9,6 +9,7 @@ import { DbSearchCache } from "../offers/db-store";
 import { loadRates, makeConvert } from "../offers/fx";
 import { OfferSearchService } from "../offers/offer-search.service";
 import { computeRelatedOffers } from "../offers/related";
+import { refreshGoogleProducts } from "../offers/refresh-google-products";
 import { RedisCounters, RedisLocks, RedisSearchCache } from "../offers/redis-stores";
 import { buildProviderSlots } from "../offers/slots";
 import { TwoLayerCache } from "../offers/stores";
@@ -67,6 +68,14 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
     convert: makeConvert(await loadRates(redis)),
     recentlyViewed: job.data.recentlyViewed ?? true,
   });
+
+  // Aprovecha lo que se vio para refrescar el precio de productos guardados desde una oferta de Google Shopping
+  try {
+    const n = await refreshGoogleProducts(outcomes.flatMap((o) => o.offers));
+    if (n > 0) console.log(`[related] precio refrescado en ${n} producto(s) guardado(s) desde Google Shopping`);
+  } catch (error) {
+    console.warn("[related] no se pudo refrescar productos de Google Shopping:", (error as Error).message);
+  }
 
   const summary: Record<string, string> = {};
   for (const outcome of outcomes) {

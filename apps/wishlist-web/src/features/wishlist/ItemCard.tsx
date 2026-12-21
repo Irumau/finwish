@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { WishlistItemView } from "@finwish/shared-types";
+import { isGoogleShoppingUrl, type WishlistItemView } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
 import { Button, LinkButton } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
@@ -45,9 +45,17 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
   // Porcentaje solo para dibujar la barra; los importes se muestran tal cual llegan del API.
   const percent = goal ? Math.min(100, Math.round((Number(goal.saved) / Number(goal.targetAmount)) * 100)) : null;
 
+  // Guardado desde una oferta: el enlace es la ficha de Google Shopping y el precio es el que se vio ese día
+  const fromOffer = isGoogleShoppingUrl(product.url);
+  const offerDay = product.lastScrapedAt
+    ? new Date(product.lastScrapedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" })
+    : null;
+
   const priceNote = isManual
     ? "Precio cargado por vos"
-    : product.currency && product.currency !== baseCurrency && product.currentPrice
+    : fromOffer
+      ? `Precio de la oferta${offerDay ? ` del ${offerDay}` : ""}`
+      : product.currency && product.currency !== baseCurrency && product.currentPrice
       ? `En la tienda: ${formatMoney(product.currentPrice, product.currency)}`
       : null;
 
@@ -89,7 +97,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
       body: (
         <div className="flex flex-col gap-2">
           <LinkButton href={product.url} target="_blank" rel="noreferrer noopener" className="w-full">
-            Ver en la tienda
+            {fromOffer ? "Ver en Google Shopping" : "Ver en la tienda"}
           </LinkButton>
           <Button variant="plain" className="w-full" onClick={() => setSheet("edit")}>
             Editar deseo

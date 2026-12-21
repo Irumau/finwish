@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { normalizeProductUrl, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
+import { isGoogleShoppingUrl, productIdentity, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
 import { LinkButton, Button } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
@@ -199,7 +199,7 @@ function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; b
           <OfferActions url={offer.url} actions={actions} />
           {href ? (
             <LinkButton href={href} target="_blank" rel="noreferrer noopener" className="text-sm">
-              Ver en la tienda
+              {isGoogleShoppingUrl(offer.url) ? "Ver en Google Shopping" : "Ver en la tienda"}
             </LinkButton>
           ) : null}
         </div>
@@ -230,13 +230,16 @@ function OfferActions({ url, actions }: { url: string; actions: OfferActionsCont
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  let normalized: string | null = null;
-  try {
-    normalized = normalizeProductUrl(url);
-  } catch {
-    normalized = null;
-  }
-  const inList = normalized !== null && (items.data?.items.some((i) => i.product.url === normalized) ?? false);
+  // Misma identidad que usa la API: para Google Shopping es el catalogid, no el texto de la búsqueda
+  const identityOf = (raw: string): string | null => {
+    try {
+      return productIdentity(raw);
+    } catch {
+      return null;
+    }
+  };
+  const offerIdentity = identityOf(url);
+  const inList = offerIdentity !== null && (items.data?.items.some((i) => identityOf(i.product.url) === offerIdentity) ?? false);
 
   if (safeHttpUrl(url) === null) return null; // sin enlace seguro no se ofrece guardarla
   if (inList || adopt.isSuccess) {

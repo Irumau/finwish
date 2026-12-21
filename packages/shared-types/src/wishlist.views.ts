@@ -28,6 +28,8 @@ export const productViewSchema = z.object({
   currentPrice: money.nullable(),
   currency: z.string().nullable(),
   scrapeStatus: z.enum(SCRAPE_STATUSES),
+  /** Última vez que se confirmó el precio (lectura de la tienda u oferta vista). */
+  lastScrapedAt: z.string().nullable(),
 });
 
 export const savingsGoalViewSchema = z.object({
