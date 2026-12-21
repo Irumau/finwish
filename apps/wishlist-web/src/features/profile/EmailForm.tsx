@@ -87,7 +87,7 @@ export function EmailForm({ onCancel }: { onCancel: () => void }) {
           Cancelar
         </Button>
         <Button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Cambiar correo"}
+          {busy ? "Guardando…" : "Guardar"}
         </Button>
       </div>
     </form>

@@ -56,7 +56,7 @@ export function AddItemForm() {
           autoComplete="off"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="Pegá un enlace y lo guardo"
+          placeholder="Pegá un enlace"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "add-url-error" : undefined}
           className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-[#1B1033] placeholder:text-[#4A3F66]"

@@ -12,7 +12,6 @@ import {
   useContributions,
   useCreateGoalForItem,
   useRemoveContribution,
-  useRemoveGoal,
 } from "./goal-hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
@@ -224,37 +223,5 @@ export function ContributionList({ goalId, baseCurrency }: { goalId: string; bas
         </li>
       ))}
     </ul>
-  );
-}
-
-/** "Quitar meta" va en las opciones de la tarjeta: borra la meta y sus aportes, y el deseo se conserva. */
-export function RemoveGoalButton({ goalId }: { goalId: string }) {
-  const [confirming, setConfirming] = useState(false);
-  const remove = useRemoveGoal();
-  const [error, setError] = useState<string | null>(null);
-
-  return confirming ? (
-    <>
-      <Button
-        variant="danger"
-        className="w-full"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(goalId, { onError: (e) => setError(messageOf(e, "No se pudo quitar la meta.")) })}
-      >
-        Sí, quitar meta y aportes
-      </Button>
-      <Button variant="plain" className="w-full" onClick={() => setConfirming(false)}>
-        Cancelar
-      </Button>
-      {error ? (
-        <p role="alert" className="w-full text-sm font-semibold text-ink">
-          {error}
-        </p>
-      ) : null}
-    </>
-  ) : (
-    <Button variant="plain" className="w-full" onClick={() => setConfirming(true)}>
-      Quitar meta
-    </Button>
   );
 }

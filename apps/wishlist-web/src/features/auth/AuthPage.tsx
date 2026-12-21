@@ -195,7 +195,7 @@ export function AuthPage() {
             </Field>
 
             {mode === "register" ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="País" htmlFor="countryCode">
                   <Select id="countryCode" value={values.countryCode} onChange={(e) => set("countryCode")(e.target.value)}>
                     {SUPPORTED_COUNTRIES.map((code) => (

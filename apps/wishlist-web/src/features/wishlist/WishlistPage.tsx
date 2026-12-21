@@ -33,7 +33,7 @@ function EmptyState({ title, children }: { title: string; children?: ReactNode }
 /** Grilla de tarjetas: 2 columnas en celular, 3 desde `md`, 4 desde `lg`. Todas las tarjetas miden lo mismo. */
 function ItemGrid({ items, baseCurrency }: { items: WishlistItemView[]; baseCurrency: string }) {
   return (
-    <ul className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
       {items.map((item) => (
         <ItemCard key={item.id} item={item} baseCurrency={baseCurrency} />
       ))}

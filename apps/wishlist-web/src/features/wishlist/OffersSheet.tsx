@@ -179,7 +179,8 @@ function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; b
   const sameCurrency = offer.currency === baseCurrency;
 
   return (
-    <li className="flex gap-3 rounded-card border-pop border-outline bg-surface p-3 shadow-pop-sm">
+    <li className="flex flex-col gap-3 rounded-card border-pop border-outline bg-surface p-3 shadow-pop-sm">
+      <div className="flex gap-3">
       <ProductImage src={offer.imageUrl} className="h-20 w-20 rounded-chip" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-xs font-bold text-muted">{offer.storeName}</span>
@@ -195,14 +196,16 @@ function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; b
         >
           {diff.text}
         </span>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <OfferActions url={offer.url} actions={actions} offer={offer} baseCurrency={baseCurrency} />
-          {href ? (
-            <LinkButton href={href} target="_blank" rel="noreferrer noopener" className="text-sm">
-              {isGoogleShoppingUrl(offer.url) ? "Ver en Google Shopping" : "Ver en la tienda"}
-            </LinkButton>
-          ) : null}
-        </div>
+      </div>
+      </div>
+      {/* Los botones van debajo, a todo el ancho de la tarjeta: en la columna angosta de al lado de la foto no entraban */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>*]:w-full sm:[&>*]:w-auto">
+        <OfferActions url={offer.url} actions={actions} offer={offer} baseCurrency={baseCurrency} />
+        {href ? (
+          <LinkButton href={href} target="_blank" rel="noreferrer noopener" className="text-sm">
+            {isGoogleShoppingUrl(offer.url) ? "Ver en Google Shopping" : "Ver en la tienda"}
+          </LinkButton>
+        ) : null}
       </div>
     </li>
   );
@@ -295,11 +298,11 @@ function OfferActions({
               precio de esta oferta.
             </Checkbox>
           ) : null}
-          <div className="flex gap-2">
-            <Button className="flex-1 text-sm" disabled={adopt.isPending} onClick={() => run("replace")}>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button className="text-sm sm:flex-1" disabled={adopt.isPending} onClick={() => run("replace")}>
               {adopt.isPending ? "Reemplazando…" : "Sí, reemplazar"}
             </Button>
-            <Button variant="plain" className="flex-1 text-sm" disabled={adopt.isPending} onClick={() => setConfirming(false)}>
+            <Button variant="plain" className="text-sm sm:flex-1" disabled={adopt.isPending} onClick={() => setConfirming(false)}>
               Cancelar
             </Button>
           </div>

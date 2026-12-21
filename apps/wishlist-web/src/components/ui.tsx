@@ -185,7 +185,7 @@ export function SegmentedTabs<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}
-            className={`min-h-touch rounded-chip border-pop px-2 text-sm font-bold outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-purple ${
+            className={`min-h-touch rounded-chip border-pop px-1 text-sm font-bold outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-purple ${
               active ? "border-outline bg-brand-pink text-on-pink" : "hover-soft border-transparent text-muted"
             }`}
           >

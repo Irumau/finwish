@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { AppShell } from "../../components/AppShell";
 import { Notice } from "../../components/AuthShell";
 import { Button } from "../../components/ui";
+import { PencilIcon } from "../../components/icons";
 import { Sheet } from "../../components/Sheet";
 import { COUNTRY_NAMES } from "../../lib/countries";
 import { logout } from "../../services/session";
@@ -13,15 +14,6 @@ import { PasswordForm } from "./PasswordForm";
 import { RegionForm } from "./RegionForm";
 
 type SheetName = "name" | "region" | "email" | "password";
-
-function PencilIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z" />
-      <path d="M14.5 7.5l3 3" />
-    </svg>
-  );
-}
 
 export function ProfilePage() {
   const user = useAuth((s) => s.user);
@@ -80,11 +72,11 @@ export function ProfilePage() {
 
         <dl className="flex flex-col rounded-card border-pop border-outline bg-surface px-4 py-1 shadow-pop">
           {rows.map(({ label, value, secret, edit }) => (
-            <div key={label} className="flex min-h-touch items-center gap-3 border-b-2 border-track py-1 last:border-b-0">
-              <dt className="w-24 shrink-0 text-sm font-semibold text-muted">{label}</dt>
-              <dd className="min-w-0 flex-1 truncate text-right font-bold text-ink">
-                {secret ? <span aria-label="Oculta">{value}</span> : value}
-              </dd>
+            <div key={label} className="flex min-h-[56px] items-center gap-2 border-b-2 border-track py-2 last:border-b-0">
+              <div className="min-w-0 flex-1">
+                <dt className="text-xs font-semibold text-muted">{label}</dt>
+                <dd className="truncate font-bold text-ink">{secret ? <span aria-label="Oculta">{value}</span> : value}</dd>
+              </div>
               {edit ? (
                 <button
                   type="button"
@@ -94,9 +86,7 @@ export function ProfilePage() {
                 >
                   <PencilIcon />
                 </button>
-              ) : (
-                <span aria-hidden="true" className="-mr-2 h-11 w-11 shrink-0" />
-              )}
+              ) : null}
             </div>
           ))}
         </dl>

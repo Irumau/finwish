@@ -90,7 +90,7 @@ export function PasswordForm({ onCancel }: { onCancel: () => void }) {
           Cancelar
         </Button>
         <Button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Cambiar"}
+          {busy ? "Guardando…" : "Guardar"}
         </Button>
       </div>
     </form>
