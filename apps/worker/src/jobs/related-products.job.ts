@@ -1,7 +1,7 @@
 import type { Job } from "bullmq";
 import { eq, and } from "drizzle-orm";
 import { db, products, relatedOffers, users, wishlistItems } from "@finwish/database";
-import type { RelatedProductsJobData } from "@finwish/shared-types";
+import { offersSummaryKey, type RelatedProductsJobData } from "@finwish/shared-types";
 import { env } from "../config/env";
 import { redis } from "../config/redis-client";
 import { SearchBudget } from "../offers/budget";
@@ -17,7 +17,10 @@ import { TwoLayerCache } from "../offers/stores";
 const service = new OfferSearchService({
   cache: new TwoLayerCache(new RedisSearchCache(redis), new DbSearchCache()),
   locks: new RedisLocks(redis),
+  timeoutMs: env.OFFERS_PROVIDER_TIMEOUT_MS,
 });
+/** El resumen dura lo mismo que un resultado vacío en la caché (3 días). */
+const SUMMARY_TTL_SECONDS = 3 * 24 * 3600;
 const slots = buildProviderSlots(new RedisCounters(redis));
 
 /** Salida anticipada: se deja registrado el motivo (sin esto, "no pasó nada" es imposible de diagnosticar). */
@@ -67,6 +70,12 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
 
   const summary: Record<string, string> = {};
   for (const outcome of outcomes) {
+    // Resumen para la pantalla ("encontramos N pero ninguna sirve porque…"). No es crítico: si Redis falla, se sigue.
+    if (outcome.replace) {
+      await redis
+        .set(offersSummaryKey(product.id, outcome.country), JSON.stringify(outcome.stats), "EX", SUMMARY_TTL_SECONDS)
+        .catch(() => undefined);
+    }
     if (!outcome.replace) {
       summary[outcome.country] = "conservado"; // ningún proveedor respondió: no se borra lo anterior
       continue;

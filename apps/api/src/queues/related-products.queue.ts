@@ -20,23 +20,26 @@ relatedProductsQueue.on("error", (error) => {
   console.error("[queue:related-products]", error.message);
 });
 
-/** Un trabajo fallado se vuelve a intentar recién pasado este tiempo (evita reencolar en cada consulta). */
-const RETRY_AFTER_FAIL_MS = 60_000;
+/**
+ * Un trabajo terminado (bien o mal) no se repite antes de este tiempo: evita reencolar en cada consulta del cliente
+ * (que pregunta cada 5 s). Pasado el tiempo, se puede volver a buscar.
+ */
+const RETRY_AFTER_MS = 60_000;
 
 /**
  * - "queued": se creó un trabajo nuevo, el worker va a buscar.
  * - "running": ya había uno esperando o corriendo.
- * - "finished": la búsqueda ya terminó hace poco (con o sin resultados): no se repite, el cliente debe dejar de esperar.
+ * - "finished": la búsqueda terminó hace menos de un minuto (con o sin resultados): el cliente debe dejar de esperar.
  */
 export type EnqueueResult = "queued" | "running" | "finished";
 
 /**
  * Mismo jobId por producto: si ya hay uno esperando o en curso, no se duplica.
  *
- * Ojo: BullMQ IGNORA en silencio un `add` cuyo jobId ya existe, aunque ese trabajo ya haya terminado o fallado
- * (los fallidos se conservan 24 h, los terminados 5 min). Por eso un trabajo anterior terminado se borra antes de
- * crear el nuevo, pero solo si ya pasó un rato: si no, una búsqueda sin resultados se repetiría en cada consulta
- * del cliente (cada 5 s) y la pantalla nunca llegaría a decir "no encontramos nada".
+ * Ojo: BullMQ IGNORA en silencio un `add` cuyo jobId ya existe, aunque ese trabajo ya haya terminado o fallado.
+ * Y los trabajos terminados NO se borran solos a los 5 minutos: BullMQ los limpia cuando termina otro trabajo de la
+ * cola, así que pueden quedar guardados mucho más. Por eso se decide por la HORA EN QUE TERMINÓ, no por su estado:
+ * si terminó hace poco, se responde "finished"; si hace rato, se lo borra y se crea uno nuevo.
  */
 export async function enqueueRelatedProducts(productId: string, recentlyViewed = true): Promise<EnqueueResult> {
   const jobId = `related-${productId}`;
@@ -45,8 +48,7 @@ export async function enqueueRelatedProducts(productId: string, recentlyViewed =
   if (previous) {
     const state = await previous.getState();
     if (state !== "completed" && state !== "failed") return "running";
-    const finishedAgo = Date.now() - (previous.finishedOn ?? 0);
-    if (state === "completed" || finishedAgo < RETRY_AFTER_FAIL_MS) return "finished";
+    if (Date.now() - (previous.finishedOn ?? 0) < RETRY_AFTER_MS) return "finished";
     await previous.remove().catch(() => undefined); // si otro pedido lo borró primero, no importa
   }
 

@@ -1,4 +1,4 @@
-import type { RelatedOfferView, WishlistItemView } from "@finwish/shared-types";
+import type { OffersSummary, RelatedOfferView, WishlistItemView } from "@finwish/shared-types";
 import { LinkButton, Button } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
 import { Sheet } from "../../components/Sheet";
@@ -60,18 +60,7 @@ export function OffersSheet({
           </Button>
         </div>
       ) : !data || total === 0 ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="font-semibold">No encontramos alternativas para este producto.</p>
-          <p className="text-sm text-muted">
-            Puede que no haya otras tiendas que lo vendan en tu país, o que solo esté publicado en {store}. Las
-            ofertas de la misma tienda no se muestran porque no son una alternativa.
-          </p>
-          <p className="text-xs text-muted">
-            Guardamos el resultado unos días para no repetir la búsqueda: si ya buscamos hace poco, volver a intentar
-            puede mostrar lo mismo.
-          </p>
-          <Button onClick={() => void offers.searchAgain()}>Volver a buscar</Button>
-        </div>
+        <NoAlternatives summary={data?.summary ?? null} store={store} onRetry={() => void offers.searchAgain()} />
       ) : (
         <>
           <OfferGroup heading="Mismo producto" offers={data.exact} baseCurrency={baseCurrency} />
@@ -91,6 +80,63 @@ export function OffersSheet({
         </>
       )}
     </Sheet>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Sin alternativas. Si la búsqueda devolvió publicaciones pero ninguna sirvió, se dice cuántas y por qué
+ * (más honesto que "no encontramos": el sistema sí buscó). Si no devolvió nada, se explica el motivo probable.
+ */
+function NoAlternatives({
+  summary,
+  store,
+  onRetry,
+}: {
+  summary: OffersSummary | null;
+  store: string;
+  onRetry: () => void;
+}) {
+  const found = summary !== null && summary.received > 0;
+  const reasons = summary
+    ? [
+        summary.sameStore > 0 ? `${plural(summary.sameStore, "es de", "son de")} ${store}, la misma tienda que tu producto` : null,
+        summary.outOfRange > 0
+          ? `${plural(summary.outOfRange, "tiene", "tienen")} un precio muy distinto (más de 40 % de diferencia)`
+          : null,
+        summary.otherProduct > 0 ? `${plural(summary.otherProduct, "es", "son")} de otro modelo o de otro tipo de producto` : null,
+        summary.noPrice > 0 ? `${plural(summary.noPrice, "no tiene", "no tienen")} un precio que se pueda comparar` : null,
+      ].filter((r): r is string => r !== null)
+    : [];
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {found && summary ? (
+        <>
+          <p className="font-semibold">
+            Encontramos {plural(summary.received, "publicación", "publicaciones")}, pero ninguna sirve como alternativa.
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
+            {reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <p className="font-semibold">No encontramos alternativas para este producto.</p>
+          <p className="text-sm text-muted">
+            Puede que no haya otras tiendas que lo vendan en tu país, o que solo esté publicado en {store}.
+          </p>
+        </>
+      )}
+      <p className="text-xs text-muted">
+        Guardamos el resultado unos días para no repetir la búsqueda: si ya buscamos hace poco, volver a intentar puede
+        mostrar lo mismo.
+      </p>
+      <Button onClick={onRetry}>Volver a buscar</Button>
+    </div>
   );
 }
 

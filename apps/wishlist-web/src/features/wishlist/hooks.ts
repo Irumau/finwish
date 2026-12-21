@@ -73,11 +73,11 @@ export function useRetryScrape() {
   });
 }
 
-export const MAX_OFFER_POLLS = 6;
+export const MAX_OFFER_POLLS = 10;
 
 /**
  * Alternativas más baratas de un ítem. Al pedirlas, el API puede mandar al worker a buscarlas (`refreshing`):
- * en ese caso se vuelve a preguntar cada 5 s, hasta MAX_OFFER_POLLS veces. Pasado ese límite se deja de esperar
+ * en ese caso se vuelve a preguntar cada 5 s, hasta MAX_OFFER_POLLS veces (10 = unos 50 s, un poco más que el tope por proveedor del worker). Pasado ese límite se deja de esperar
  * (si no hay resultados, el API sigue diciendo `refreshing` en cada consulta y la espera sería eterna).
  * `searchAgain` borra lo consultado y arranca de cero, con el contador de intentos en 0.
  */

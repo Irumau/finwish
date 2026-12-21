@@ -17,6 +17,12 @@ export type RelatedProductsJobData = { productId: string; recentlyViewed?: boole
  * Correo a enviar. La API solo encola; el worker arma el HTML y lo manda por SMTP.
  * Los códigos viajan en claro por Redis por poco tiempo (los trabajos terminados se borran al instante).
  */
+/**
+ * Clave de Redis donde el worker deja el resumen de la última búsqueda de ofertas de un producto en un país
+ * (cuántas ofertas llegaron y cuántas descartó cada filtro). La API lo lee para explicarle al usuario por qué no hay alternativas.
+ */
+export const offersSummaryKey = (productId: string, country: string) => `offers:summary:${productId}:${country}`;
+
 export type EmailJobData =
   | { type: "verify-email"; to: string; firstName: string; code: string; expiresInMinutes: number }
   | { type: "reset-password"; to: string; firstName: string; code: string; expiresInMinutes: number }

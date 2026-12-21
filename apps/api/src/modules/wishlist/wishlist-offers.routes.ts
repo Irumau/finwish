@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import { db, products, relatedOffers, users, wishlistItems } from "@finwish/database";
-import { idParamSchema } from "@finwish/shared-types";
+import { idParamSchema, offersSummaryKey, offersSummarySchema } from "@finwish/shared-types";
 import { authenticate } from "../auth/authenticate";
 import { getRatesSafe } from "../currency/currency.service";
 import { enqueueRelatedProducts } from "../../queues/related-products.queue";
+import { redis } from "../../config/redis";
 import { toRelatedOfferView } from "./wishlist.mapper";
 
 /** Pasado este tiempo se pide al worker que revise las ofertas (él decide si de verdad busca de nuevo). */
@@ -58,6 +59,16 @@ export default async function wishlistOffersRoutes(app: FastifyInstance) {
         }
       }
 
+      // Resumen de la última búsqueda (lo deja el worker). Si falta o está dañado, simplemente no se muestra.
+      let summary: ReturnType<typeof offersSummarySchema.parse> | null = null;
+      try {
+        const raw = await redis.get(offersSummaryKey(row.product.id, country));
+        const parsed = raw ? offersSummarySchema.safeParse(JSON.parse(raw)) : null;
+        summary = parsed?.success ? parsed.data : null;
+      } catch {
+        summary = null;
+      }
+
       const rates = await getRatesSafe();
       const views = offers.map((o) => toRelatedOfferView(o, row.currencyCode, rates));
 
@@ -65,6 +76,7 @@ export default async function wishlistOffersRoutes(app: FastifyInstance) {
         country,
         computedAt,
         refreshing,
+        summary,
         exact: views.filter((o) => o.match === "exact"),
         similar: views.filter((o) => o.match === "similar"),
       });

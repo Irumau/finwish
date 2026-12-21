@@ -145,14 +145,26 @@ export const relatedOfferViewSchema = z.object({
   match: z.enum(OFFER_MATCHES),
 });
 
+/** Qué pasó con las ofertas que devolvió la búsqueda: cuántas llegaron y cuántas descartó cada filtro. */
+export const offersSummarySchema = z.object({
+  received: z.number(),
+  sameStore: z.number(),
+  noPrice: z.number(),
+  outOfRange: z.number(),
+  otherProduct: z.number(),
+});
+
 /** GET /wishlist/items/:id/offers. `refreshing`: el worker está (re)calculando; conviene volver a pedir en unos segundos. */
 export const offersResponseSchema = z.object({
   country: z.string(),
   computedAt: z.string().nullable(),
   refreshing: z.boolean(),
+  /** Resumen de la última búsqueda; null si todavía no hay (o ya venció). */
+  summary: offersSummarySchema.nullable(),
   exact: z.array(relatedOfferViewSchema),
   similar: z.array(relatedOfferViewSchema),
 });
 
 export type RelatedOfferView = z.infer<typeof relatedOfferViewSchema>;
+export type OffersSummary = z.infer<typeof offersSummarySchema>;
 export type OffersResponse = z.infer<typeof offersResponseSchema>;

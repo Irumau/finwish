@@ -47,6 +47,8 @@ export const env = {
   LEVEL2_PAID_RECHECK: flag(process.env.LEVEL2_PAID_RECHECK),
   BRIGHTDATA_UNLOCKER_ZONE: process.env.BRIGHTDATA_UNLOCKER_ZONE ?? "",
   // Reparto del cupo gratis de 5.000 créditos/mes (búsquedas + desbloqueo): la suma debe quedar por debajo.
+  // Tope de espera por proveedor en la búsqueda de ofertas. Bright Data (SERP) puede tardar más de 8 s.
+  OFFERS_PROVIDER_TIMEOUT_MS: positiveInt(process.env.OFFERS_PROVIDER_TIMEOUT_MS, 25_000),
   BRIGHTDATA_SERP_MONTHLY_LIMIT: positiveInt(process.env.BRIGHTDATA_SERP_MONTHLY_LIMIT, 3000),
   BRIGHTDATA_UNLOCKER_MONTHLY_LIMIT: positiveInt(process.env.BRIGHTDATA_UNLOCKER_MONTHLY_LIMIT, 1500),
   // ScraperAPI (plan gratis: 1.000 créditos/mes; Amazon = 5 créditos por pedido). El tope se cuenta en PEDIDOS:
