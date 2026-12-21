@@ -65,6 +65,9 @@ export function GoogleButton({
     if (!clientId || !holder.current) return;
     const el = holder.current;
     let cancelled = false;
+    let drawnWidth = 0;
+    let timer = 0;
+    let observer: ResizeObserver | undefined;
 
     loadGoogleScript()
       .then(() => {
@@ -85,17 +88,30 @@ export function GoogleButton({
             }
           },
         });
-        el.replaceChildren();
-        google.renderButton(el, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          shape: "pill",
-          text: mode === "register" ? "signup_with" : "signin_with",
-          locale: "es",
-          // Google acepta entre 200 y 400 px: se ajusta al ancho de la tarjeta (en el celular, casi completo).
-          width: Math.min(400, Math.max(200, Math.floor(el.clientWidth))),
+        // Google dibuja el botón con un ancho fijo en px: hay que volver a dibujarlo si la tarjeta cambia
+        // de ancho (girar el celular, achicar la ventana, pasar de "Entrar" a "Crear cuenta").
+        // Google acepta entre 200 y 400 px; con menos de 200 px de lugar se achica lo posible y se recorta.
+        const draw = () => {
+          const width = Math.min(400, Math.max(200, Math.floor(el.clientWidth)));
+          if (width === drawnWidth) return;
+          drawnWidth = width;
+          el.replaceChildren();
+          google.renderButton(el, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            shape: "pill",
+            text: mode === "register" ? "signup_with" : "signin_with",
+            locale: "es",
+            width,
+          });
+        };
+        draw();
+        observer = new ResizeObserver(() => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(draw, 150);
         });
+        observer.observe(el);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -103,6 +119,8 @@ export function GoogleButton({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
+      observer?.disconnect();
     };
   }, [clientId, mode, navigate, onError, setSession]);
 
@@ -114,7 +132,7 @@ export function GoogleButton({
         <span className="h-0.5 flex-1 bg-track" />o<span className="h-0.5 flex-1 bg-track" />
       </div>
       {/* Alto fijo (44 px es el del botón de Google) para que la tarjeta no salte cuando termina de cargar. */}
-      <div ref={holder} className="flex min-h-[44px] w-full justify-center" />
+      <div ref={holder} className="flex min-h-[44px] w-full min-w-0 justify-center overflow-hidden" />
       {failed ? (
         <p role="status" className="text-center text-sm text-muted">
           No se pudo cargar el acceso con Google. Revisá tu conexión o usá tu correo.
