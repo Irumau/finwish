@@ -14,6 +14,15 @@ import { RegionForm } from "./RegionForm";
 
 type SheetName = "name" | "region" | "email" | "password";
 
+function PencilIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z" />
+      <path d="M14.5 7.5l3 3" />
+    </svg>
+  );
+}
+
 export function ProfilePage() {
   const user = useAuth((s) => s.user);
   const [leaving, setLeaving] = useState(false);
@@ -23,12 +32,16 @@ export function ProfilePage() {
   const [saved, setSaved] = useState<string | null>(null);
   if (!user) return null;
 
-  const rows = [
-    ["Nombre", `${user.firstName} ${user.lastName}`],
-    ["Correo", user.email],
-    ["País", COUNTRY_NAMES[user.countryCode] ?? user.countryCode],
-    ["Moneda", user.currencyCode],
-  ] as const;
+  // Cada fila puede llevar un lápiz que abre la hoja para editar ese dato.
+  const rows: ReadonlyArray<{ label: string; value: string; secret?: boolean; edit?: { sheet: SheetName; label: string } }> = [
+    { label: "Nombre", value: `${user.firstName} ${user.lastName}`, edit: { sheet: "name", label: "Editar nombre y apellido" } },
+    { label: "Correo", value: user.email, ...(user.hasPassword ? { edit: { sheet: "email" as const, label: "Cambiar correo" } } : {}) },
+    ...(user.hasPassword
+      ? [{ label: "Contraseña", value: "••••••••", secret: true, edit: { sheet: "password" as const, label: "Cambiar contraseña" } }]
+      : []),
+    { label: "País", value: COUNTRY_NAMES[user.countryCode] ?? user.countryCode, edit: { sheet: "region", label: "Cambiar país" } },
+    { label: "Moneda", value: user.currencyCode, edit: { sheet: "region", label: "Cambiar moneda" } },
+  ];
 
   // Cierra la hoja; si el formulario guardó algo, deja el aviso arriba.
   const done = (message: string | null) => {
@@ -65,38 +78,35 @@ export function ProfilePage() {
         ) : null}
         {saved ? <Notice tone="ok">{saved}</Notice> : null}
 
-        <dl className="flex flex-col gap-3 rounded-card border-pop border-outline bg-surface p-4 shadow-pop">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-4">
-              <dt className="text-sm font-semibold text-muted">{label}</dt>
-              <dd className="min-w-0 truncate font-bold text-ink">{value}</dd>
+        <dl className="flex flex-col rounded-card border-pop border-outline bg-surface px-4 py-1 shadow-pop">
+          {rows.map(({ label, value, secret, edit }) => (
+            <div key={label} className="flex min-h-touch items-center gap-3 border-b-2 border-track py-1 last:border-b-0">
+              <dt className="w-24 shrink-0 text-sm font-semibold text-muted">{label}</dt>
+              <dd className="min-w-0 flex-1 truncate text-right font-bold text-ink">
+                {secret ? <span aria-label="Oculta">{value}</span> : value}
+              </dd>
+              {edit ? (
+                <button
+                  type="button"
+                  aria-label={edit.label}
+                  onClick={() => open(edit.sheet)}
+                  className="hover-soft -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-chip text-brand-link outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-purple"
+                >
+                  <PencilIcon />
+                </button>
+              ) : (
+                <span aria-hidden="true" className="-mr-2 h-11 w-11 shrink-0" />
+              )}
             </div>
           ))}
         </dl>
 
-        <div className="flex flex-col gap-2">
-          <Button variant="plain" className="w-full" onClick={() => open("name")}>
-            Cambiar nombre
-          </Button>
-          <Button variant="plain" className="w-full" onClick={() => open("region")}>
-            Cambiar país o moneda
-          </Button>
-          {user.hasPassword ? (
-            <>
-              <Button variant="plain" className="w-full" onClick={() => open("email")}>
-                Cambiar correo
-              </Button>
-              <Button variant="plain" className="w-full" onClick={() => open("password")}>
-                Cambiar contraseña
-              </Button>
-            </>
-          ) : (
-            <p className="rounded-card border-pop border-dashed border-outline bg-surface p-4 text-sm text-muted">
-              Entrás con Google, así que tu correo lo maneja tu cuenta de Google. Si querés entrar también con correo y contraseña,
-              cerrá sesión y elegí «¿Olvidaste tu contraseña?» en la pantalla de acceso.
-            </p>
-          )}
-        </div>
+        {user.hasPassword ? null : (
+          <p className="rounded-card border-pop border-dashed border-outline bg-surface p-4 text-sm text-muted">
+            Entrás con Google, así que tu correo lo maneja tu cuenta de Google. Si querés entrar también con correo y contraseña,
+            cerrá sesión y elegí «¿Olvidaste tu contraseña?» en la pantalla de acceso.
+          </p>
+        )}
 
         <Button
           variant="plain"
