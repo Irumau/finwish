@@ -3,9 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SUPPORTED_COUNTRIES, SUPPORTED_CURRENCIES } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import { Field, FormActions, Notice, Select } from "@finwish/ui";
-import { COUNTRY_NAMES } from "../../lib/countries";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { COUNTRY_NAMES } from "../countries";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 /** Cambiar país y moneda base. Solo se manda lo que cambió. */
 export function RegionForm({ onDone }: { onDone: (message: string | null) => void }) {

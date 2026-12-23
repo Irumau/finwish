@@ -13,8 +13,8 @@ import {
   TextInput,
   useCountdown,
 } from "@finwish/ui";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 const RESEND_SECONDS = 60; // igual que el servidor
 

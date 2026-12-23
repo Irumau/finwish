@@ -10,7 +10,7 @@ import {
 } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import { ErrorText, Field, FormActions, Select, TextArea, TextInput } from "@finwish/ui";
-import { useAuth } from "../../store/auth";
+import { useAuth } from "@finwish/account";
 import { useUpdateGoal } from "./goal-hooks";
 import { useUpdateItem } from "./hooks";
 

@@ -14,7 +14,7 @@ import {
   TextInput,
   useCountdown,
 } from "@finwish/ui";
-import { api } from "../../services/api";
+import { api } from "../api";
 
 type ResetState = { email?: string; sent?: boolean } | null;
 

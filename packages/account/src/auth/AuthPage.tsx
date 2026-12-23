@@ -11,9 +11,9 @@ import { ApiError, errorMessage } from "@finwish/api-client";
 import { Button, Field, fieldErrors, Notice, PasswordInput, SegmentedTabs, Select, TextInput } from "@finwish/ui";
 import { AuthHero } from "./AuthHero";
 import { GoogleButton } from "./GoogleButton";
-import { COUNTRY_NAMES } from "../../lib/countries";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { COUNTRY_NAMES } from "../countries";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 type Mode = "login" | "register";
 

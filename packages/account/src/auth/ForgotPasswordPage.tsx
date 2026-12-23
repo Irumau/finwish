@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { forgotPasswordSchema } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import { AuthShell, Button, Field, Notice, TextInput } from "@finwish/ui";
-import { api } from "../../services/api";
+import { api } from "../api";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { formatMoney } from "@finwish/ui";
-import { api } from "../../services/api";
+import { api } from "@finwish/account";
 import { convertForDisplay } from "../../lib/convertDisplay";
 import { useViewCurrency } from "../../store/viewCurrency";
 

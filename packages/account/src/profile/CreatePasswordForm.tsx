@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import { createPasswordSchema } from "@finwish/shared-types";
 import { ApiError, errorMessage } from "@finwish/api-client";
 import { Button, CodeInput, Field, fieldErrors, Notice, PasswordInput, ResendCodeButton, useCountdown } from "@finwish/ui";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 const RESEND_SECONDS = 60; // igual que el servidor
 

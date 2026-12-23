@@ -3,8 +3,13 @@ import { useSyncExternalStore } from "react";
 /** "system" = lo que diga el celular o la computadora (claro u oscuro). */
 export type Theme = "system" | "light" | "dark";
 
-/** Misma clave que lee el script de index.html de cada app, que aplica el tema antes de que se dibuje la página. */
+/**
+ * Mismo nombre que lee el script de index.html de cada app, que aplica el tema antes de que se dibuje la página.
+ * Se guarda en una cookie, y no solo en localStorage, porque las dos apps están en direcciones distintas y el tema
+ * tiene que ser el mismo al pasar de una a otra. localStorage queda para avisarles a las otras pestañas de esta app.
+ */
 const STORAGE_KEY = "finwish-theme";
+const ONE_YEAR = 365 * 24 * 3600;
 
 const parse = (value: string | null | undefined): Theme => (value === "light" || value === "dark" ? value : "system");
 const listeners = new Set<() => void>();
@@ -18,14 +23,14 @@ function apply(theme: Theme) {
   listeners.forEach((notify) => notify());
 }
 
-/** Cambia el tema. Es una preferencia de este navegador, no de la cuenta. */
+/** Cambia el tema. Es una preferencia de este navegador (de las dos apps), no de la cuenta. */
 export function setTheme(theme: Theme) {
   apply(theme);
+  document.cookie = `${STORAGE_KEY}=${theme}; path=/; max-age=${ONE_YEAR}; samesite=lax`;
   try {
-    if (theme === "system") localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(STORAGE_KEY, theme);
   } catch {
-    /* almacenamiento bloqueado: el tema dura hasta recargar */
+    /* almacenamiento bloqueado: las otras pestañas se enteran al recargar */
   }
 }
 

@@ -153,7 +153,8 @@ export default async function authRoutes(app: FastifyInstance) {
   app.post(
     "/auth/refresh",
     {
-      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      // Cada vez que se abre una app, se recarga o se pasa a la otra, se renueva la sesión: 20 quedaban cortos.
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
     },
     async (request, reply) => {
       const token = request.cookies[REFRESH_COOKIE]; // lo lee @fastify/cookie

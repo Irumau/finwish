@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { verifyEmailSchema } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import { AuthShell, Button, CodeInput, Field, Notice, ResendCodeButton, TextInput, useCountdown } from "@finwish/ui";
-import { api } from "../../services/api";
+import { api } from "../api";
 
 /** Estado que llega por la navegación (el correo nunca va en la URL). */
 type VerifyState = { email?: string; autoSend?: boolean } | null;

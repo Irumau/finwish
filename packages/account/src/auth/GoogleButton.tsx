@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { errorMessage } from "@finwish/api-client";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 // Lo mínimo que usamos de la librería de Google Identity Services (se carga desde accounts.google.com).
 type GoogleId = {

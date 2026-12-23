@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdoptOfferInput, ManualProductDataInput, UpdateWishlistItemInput } from "@finwish/shared-types";
-import { api } from "../../services/api";
+import { api } from "@finwish/account";
 
 export const itemsKey = ["wishlist", "items"] as const;
 /** Metas que no financian ningún deseo (se pueden reutilizar). Cambia cuando se crea, quita o vincula una meta o un deseo. */

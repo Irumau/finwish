@@ -1,4 +1,4 @@
 {
   "extends": "../../packages/tsconfig/react.json",
-  "include": ["src", "tailwind.config.ts"]
+  "include": ["src", "tailwind.config.ts", "vite.config.ts"]
 }

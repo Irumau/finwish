@@ -255,12 +255,21 @@ importers:
 
   apps/expenses-web:
     dependencies:
+      '@finwish/account':
+        specifier: workspace:*
+        version: link:../../packages/account
+      '@finwish/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@finwish/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
       '@finwish/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: ^5.0.0
+        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -301,6 +310,9 @@ importers:
 
   apps/wishlist-web:
     dependencies:
+      '@finwish/account':
+        specifier: workspace:*
+        version: link:../../packages/account
       '@finwish/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -402,6 +414,46 @@ importers:
       typescript:
         specifier: ^5.6.0
         version: 5.9.3
+
+  packages/account:
+    dependencies:
+      '@finwish/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@finwish/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@finwish/ui':
+        specifier: workspace:*
+        version: link:../ui
+    devDependencies:
+      '@tanstack/react-query':
+        specifier: ^5.0.0
+        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
+      '@types/react':
+        specifier: latest
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: latest
+        version: 19.3.0(@types/react@19.3.4)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      react-router-dom:
+        specifier: latest
+        version: 7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vite:
+        specifier: latest
+        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@1.21.7)(tsx@4.23.16)
+      zustand:
+        specifier: latest
+        version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
 
   packages/api-client:
     dependencies:

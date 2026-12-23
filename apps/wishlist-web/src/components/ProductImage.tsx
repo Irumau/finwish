@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { API_BASE_URL } from "../services/api";
+import { API_BASE_URL } from "@finwish/account";
 
 /** Las fotos guardadas en el servidor vienen como ruta (`/api/v1/products/…/image`): se completan con el origen del API. */
 function resolveSrc(src: string): string {

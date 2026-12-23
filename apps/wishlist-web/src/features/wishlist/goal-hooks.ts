@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CreateContributionInput, CreateSavingsGoalInput, UpdateSavingsGoalInput } from "@finwish/shared-types";
-import { api } from "../../services/api";
+import { api } from "@finwish/account";
 import { availableGoalsKey, itemsKey } from "./hooks";
 
 const contributionsKey = (goalId: string) => ["wishlist", "goal", goalId, "contributions"] as const;

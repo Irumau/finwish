@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { Button, Notice, PageHeader, PencilIcon, Sheet, ThemeChoice } from "@finwish/ui";
-import { AppShell } from "../../components/AppShell";
-import { COUNTRY_NAMES } from "../../lib/countries";
-import { logout } from "../../services/session";
-import { useAuth } from "../../store/auth";
+import { AppShell } from "../AppShell";
+import { COUNTRY_NAMES } from "../countries";
+import { logout } from "../session";
+import { useAuth } from "../store";
 import { CreatePasswordForm } from "./CreatePasswordForm";
 import { EmailForm } from "./EmailForm";
 import { NameForm } from "./NameForm";

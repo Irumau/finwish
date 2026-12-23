@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { errorMessage } from "@finwish/api-client";
 import { Checkbox, ErrorText } from "@finwish/ui";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 /** Prende o apaga los correos de baja de precio. Se guarda al tocar. */
 export function PriceAlertsToggle() {

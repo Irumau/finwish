@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import { changePasswordSchema } from "@finwish/shared-types";
 import { ApiError, errorMessage } from "@finwish/api-client";
 import { Field, fieldErrors, FormActions, Notice, PasswordInput } from "@finwish/ui";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 /**
  * Cambiar la contraseña (pide la actual). El servidor cierra todas las sesiones al cambiarla,

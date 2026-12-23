@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { MIN_PRICE_DROP, priceDropPercent, type PriceHistoryResponse, type WishlistItemView } from "@finwish/shared-types";
 import { Button, ChevronRightIcon, formatMoney, LoadError } from "@finwish/ui";
-import { useAuth } from "../../store/auth";
+import { useAuth } from "@finwish/account";
 import { usePriceHistory } from "./hooks";
 import { PriceChart, type ChartPoint } from "./PriceChart";
 

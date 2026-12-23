@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import { updateUserSchema } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import { Field, fieldErrors, FormActions, Notice, TextInput } from "@finwish/ui";
-import { api } from "../../services/api";
-import { useAuth } from "../../store/auth";
+import { api } from "../api";
+import { useAuth } from "../store";
 
 /** Cambiar nombre y apellido. Solo se manda lo que cambió. */
 export function NameForm({ onDone }: { onDone: (message: string | null) => void }) {

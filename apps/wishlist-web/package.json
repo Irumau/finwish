@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@finwish/account": "workspace:*",
     "@finwish/api-client": "workspace:*",
     "@finwish/shared-types": "workspace:*",
     "@finwish/ui": "workspace:*",

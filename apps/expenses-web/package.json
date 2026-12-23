@@ -10,8 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@finwish/account": "workspace:*",
+    "@finwish/api-client": "workspace:*",
     "@finwish/shared-types": "workspace:*",
     "@finwish/ui": "workspace:*",
+    "@tanstack/react-query": "^5.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "latest",

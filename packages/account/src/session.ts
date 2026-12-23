@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { useAuth } from "../store/auth";
+import { useAuth } from "./store";
 
 /** Cierra la sesión: revoca el refresh token en el servidor y limpia el estado local aunque falle la red. */
 export async function logout() {
