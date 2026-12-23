@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatMoney } from "@finwish/ui";
 import { api } from "../../services/api";
 import { convertForDisplay } from "../../lib/convertDisplay";
-import { formatMoney } from "../../lib/format";
 import { useViewCurrency } from "../../store/viewCurrency";
 
 /** Tasas de cambio: cambian poco, así que se reutilizan 30 minutos (todas las tarjetas comparten esta consulta). */

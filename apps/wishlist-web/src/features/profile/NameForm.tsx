@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { updateUserSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Notice } from "../../components/AuthShell";
-import { Button, Field, TextInput } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { Field, fieldErrors, FormActions, Notice, TextInput } from "@finwish/ui";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
 
@@ -29,13 +28,13 @@ export function NameForm({ onDone }: { onDone: (message: string | null) => void 
 
     const parsed = updateUserSchema.safeParse(changes);
     if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0]);
-        const empty = (key === "firstName" ? firstName : lastName).trim() === "";
-        next[key] ??= empty ? (key === "firstName" ? "Ingresá tu nombre." : "Ingresá tu apellido.") : "Usá hasta 100 caracteres.";
-      }
-      setErrors(next);
+      setErrors(
+        fieldErrors(parsed.error, (key) => {
+          const first = key === "firstName";
+          if ((first ? firstName : lastName).trim() !== "") return "Usá hasta 100 caracteres.";
+          return first ? "Ingresá tu nombre." : "Ingresá tu apellido.";
+        }),
+      );
       return;
     }
     setErrors({});
@@ -45,7 +44,7 @@ export function NameForm({ onDone }: { onDone: (message: string | null) => void 
       setUser(result.user);
       onDone("Listo, guardamos tu nombre.");
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "No se pudo guardar el nombre.");
+      setFormError(errorMessage(e, "No se pudo guardar el nombre."));
     } finally {
       setBusy(false);
     }
@@ -74,14 +73,7 @@ export function NameForm({ onDone }: { onDone: (message: string | null) => void 
         />
       </Field>
       {formError ? <Notice tone="error">{formError}</Notice> : null}
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="plain" disabled={busy} onClick={() => onDone(null)}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Guardar"}
-        </Button>
-      </div>
+      <FormActions submit="Guardar" busy={busy} onCancel={() => onDone(null)} />
     </form>
   );
 }

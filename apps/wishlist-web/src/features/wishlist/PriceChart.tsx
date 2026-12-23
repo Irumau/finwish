@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { formatMoney } from "../../lib/format";
+import { formatMoney } from "@finwish/ui";
 
 export type ChartPoint = { price: number; at: number };
 

@@ -1,5 +1,5 @@
 import { useState, type InputHTMLAttributes } from "react";
-import { TextInput } from "./ui";
+import { TextInput } from "./fields";
 
 /** Campo de contraseña con botón Mostrar/Ocultar (≥44 px de alto para el pulgar). */
 export function PasswordInput({ className = "", ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {

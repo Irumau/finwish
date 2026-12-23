@@ -1,4 +1,4 @@
-import { Logo } from "../../components/Logo";
+import { Logo } from "@finwish/ui";
 
 /**
  * Banda morada del acceso: marca, promesa y una tarjeta de ejemplo.

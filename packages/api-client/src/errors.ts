@@ -14,3 +14,6 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
+
+/** Mensaje para mostrar: el del servidor si lo hay (ya viene en español); si no, `fallback`. */
+export const errorMessage = (error: unknown, fallback: string): string => (error instanceof ApiError ? error.message : fallback);

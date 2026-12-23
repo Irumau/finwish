@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SUPPORTED_COUNTRIES, SUPPORTED_CURRENCIES } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Notice } from "../../components/AuthShell";
-import { Button, Field, Select } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { Field, FormActions, Notice, Select } from "@finwish/ui";
 import { COUNTRY_NAMES } from "../../lib/countries";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
@@ -37,7 +36,7 @@ export function RegionForm({ onDone }: { onDone: (message: string | null) => voi
       await queryClient.invalidateQueries();
       onDone("Listo, guardamos tus cambios.");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudieron guardar los cambios.");
+      setError(errorMessage(e, "No se pudieron guardar los cambios."));
     } finally {
       setBusy(false);
     }
@@ -71,14 +70,7 @@ export function RegionForm({ onDone }: { onDone: (message: string | null) => voi
       </p>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="plain" disabled={busy} onClick={() => onDone(null)}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Guardar"}
-        </Button>
-      </div>
+      <FormActions submit="Guardar" busy={busy} onCancel={() => onDone(null)} />
     </form>
   );
 }

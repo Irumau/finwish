@@ -4,7 +4,7 @@ import type { Config } from 'tailwindcss';
  * Preset de Tailwind compartido por expenses-web y wishlist-web.
  * Uso en cada app:
  *   import preset from '@finwish/ui/theme/tailwind-preset';
- *   export default { presets: [preset], content: ['./index.html', './src/**\/*.{ts,tsx}'] };
+ *   export default { presets: [preset], content: ['./index.html', './src/**\/*.{ts,tsx}', '../../packages/ui/src/**\/*.{ts,tsx}'] };
  * Los colores apuntan a variables CSS (theme.css), por lo que cambian solos con el tema.
  */
 const preset: Partial<Config> = {

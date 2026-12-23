@@ -43,6 +43,12 @@ describe("renderEmail", () => {
     assert.ok(mail.html.includes("Creá tu contraseña") && mail.text.includes("042917"));
   });
 
+  it("confirmar correo nuevo: lleva el código y su propio título", () => {
+    const mail = renderEmail({ ...verify, type: "change-email" }, opts);
+    assert.match(mail.subject, /042917.*correo/);
+    assert.ok(mail.html.includes("Confirmá tu correo nuevo") && mail.text.includes("042917"));
+  });
+
   it("cambio de correo: avisa a dónde cambió, sin código ni botón", () => {
     const mail = renderEmail({ type: "email-changed", to: "a@b.com", firstName: "Mauricio", newEmail: "o***@gmail.com" }, opts);
     assert.ok(mail.html.includes("o***@gmail.com") && mail.text.includes("o***@gmail.com"));

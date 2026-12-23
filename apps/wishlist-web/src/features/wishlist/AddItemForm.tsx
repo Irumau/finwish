@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { createWishlistItemSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
+import { errorMessage } from "@finwish/api-client";
 import { useAddItem } from "./hooks";
 
 /**
@@ -25,7 +25,7 @@ export function AddItemForm() {
 
     add.mutate(parsed.data, {
       onSuccess: () => setUrl(""),
-      onError: (e) => setError(e instanceof ApiError ? e.message : "No se pudo agregar el producto."),
+      onError: (e) => setError(errorMessage(e, "No se pudo agregar el producto.")),
     });
   }
 

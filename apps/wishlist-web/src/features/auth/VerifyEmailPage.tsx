@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { verifyEmailSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { AuthShell, Notice } from "../../components/AuthShell";
-import { CodeInput } from "../../components/CodeInput";
-import { Button, Field, TextInput } from "../../components/ui";
-import { useCountdown } from "../../lib/useCountdown";
+import { errorMessage } from "@finwish/api-client";
+import { AuthShell, Button, CodeInput, Field, Notice, ResendCodeButton, TextInput, useCountdown } from "@finwish/ui";
 import { api } from "../../services/api";
 
 /** Estado que llega por la navegación (el correo nunca va en la URL). */
@@ -31,7 +28,7 @@ export function VerifyEmailPage() {
       setInfo("Te enviamos el código. Revisá también la carpeta de spam.");
       restart(RESEND_SECONDS);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudo enviar el código.");
+      setError(errorMessage(e, "No se pudo enviar el código."));
     }
   }
 
@@ -66,7 +63,7 @@ export function VerifyEmailPage() {
         state: { email: parsed.data.email, notice: "Correo verificado. Ya podés entrar." },
       });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudo verificar el correo.");
+      setError(errorMessage(e, "No se pudo verificar el correo."));
     } finally {
       setBusy(false);
     }
@@ -115,14 +112,7 @@ export function VerifyEmailPage() {
       </form>
 
       <div className="mt-4 flex flex-col items-center gap-1 text-sm">
-        <Button
-          variant="plain"
-          disabled={left > 0 || !email}
-          onClick={() => void resend(email)}
-          className="w-full"
-        >
-          {left > 0 ? `Reenviar código en ${left} s` : "Reenviar código"}
-        </Button>
+        <ResendCodeButton left={left} disabled={!email} onResend={() => void resend(email)} />
         <Link to="/login" className="inline-flex min-h-touch items-center font-bold text-brand-link">
           Volver a entrar
         </Link>

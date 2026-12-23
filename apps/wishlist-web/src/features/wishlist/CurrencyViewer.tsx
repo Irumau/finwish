@@ -1,5 +1,5 @@
 import { SUPPORTED_CURRENCIES } from "@finwish/shared-types";
-import { Select } from "../../components/ui";
+import { Select } from "@finwish/ui";
 import { useViewCurrency } from "../../store/viewCurrency";
 import { useRates } from "./useDisplayMoney";
 

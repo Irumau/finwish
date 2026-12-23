@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
-import { ApiError } from "@finwish/api-client";
+import { useState } from "react";
 import type { WishlistItemView } from "@finwish/shared-types";
+import { errorMessage } from "@finwish/api-client";
+import { Button, EmptyState, LoadError, PageHeader, SegmentedTabs } from "@finwish/ui";
 import { AppShell } from "../../components/AppShell";
-import { Button, SegmentedTabs } from "../../components/ui";
 import { useAuth } from "../../store/auth";
 import { AddItemForm } from "./AddItemForm";
 import { CurrencyViewer, RatesCredit } from "./CurrencyViewer";
@@ -20,17 +20,7 @@ function summary(items: WishlistItemView[], purchasedCount: number): string {
   return parts.join(" · ");
 }
 
-/** Tarjeta punteada para listas vacías: dice qué pasó y qué hacer, sin disculparse. */
-function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="rounded-card border-pop border-dashed border-outline bg-surface p-8 text-center">
-      <p className="font-display text-xl font-extrabold text-ink">{title}</p>
-      {children ? <div className="mt-1 text-muted">{children}</div> : null}
-    </div>
-  );
-}
-
-/** Grilla de tarjetas: 2 columnas en celular, 3 desde `md`, 4 desde `lg`. Todas las tarjetas miden lo mismo. */
+/** Grilla de tarjetas: 1 columna en celular, 2 desde `sm`, 3 desde `md`, 4 desde `lg`. Todas las tarjetas miden lo mismo. */
 function ItemGrid({ items, baseCurrency }: { items: WishlistItemView[]; baseCurrency: string }) {
   return (
     <ul className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -43,7 +33,7 @@ function ItemGrid({ items, baseCurrency }: { items: WishlistItemView[]; baseCurr
 
 export function WishlistPage() {
   const user = useAuth((s) => s.user);
-  const { data, isPending, error } = useWishlistItems();
+  const { data, isPending, error, refetch } = useWishlistItems();
   const [tab, setTab] = useState<ListTab>("pending");
 
   // La ruta ya está protegida, pero TypeScript no lo sabe: el user es `User | null`.
@@ -56,20 +46,15 @@ export function WishlistPage() {
 
   return (
     <AppShell>
-      <header className="relative overflow-hidden rounded-b-band bg-band pb-6 pt-6 text-white md:pb-8">
-        <div aria-hidden="true" className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-band-accent" />
-        <div className="relative mx-auto flex max-w-5xl flex-col gap-3.5 px-5">
-          <div>
-            <h1 className="font-display text-[28px] font-extrabold leading-tight">Mis deseos</h1>
-            <p className="text-[13px] font-semibold text-band-text">
-              {isPending ? "Cargando…" : data ? summary(pending, purchased.length) : "No pudimos cargar la lista"}
-            </p>
-          </div>
-          <div className="max-w-2xl">
-            <AddItemForm />
-          </div>
+      <PageHeader
+        wide
+        title="Mis deseos"
+        subtitle={isPending ? "Cargando…" : data ? summary(pending, purchased.length) : "No pudimos cargar la lista"}
+      >
+        <div className="max-w-2xl">
+          <AddItemForm />
         </div>
-      </header>
+      </PageHeader>
 
       <main className="mx-auto max-w-5xl px-5 pt-4">
         {isPending ? (
@@ -77,9 +62,7 @@ export function WishlistPage() {
             Cargando tu lista…
           </p>
         ) : error || !data ? (
-          <p role="alert" className="font-semibold text-ink">
-            {error instanceof ApiError ? error.message : "No se pudo cargar tu wishlist."}
-          </p>
+          <LoadError onRetry={() => void refetch()}>{errorMessage(error, "No se pudo cargar tu wishlist.")}</LoadError>
         ) : all.length === 0 ? (
           <EmptyState title="Todavía no guardaste nada.">
             Pegá el enlace de un producto arriba y lo seguimos por vos.

@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { isGoogleShoppingUrl, isImportStore, productIdentity, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Button, Checkbox, LinkButton } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { Button, Checkbox, Chip, ErrorText, formatMoney, hostnameOf, LinkButton, LoadError, Sheet } from "@finwish/ui";
 import { ProductImage } from "../../components/ProductImage";
-import { Sheet } from "../../components/Sheet";
-import { formatMoney, hostnameOf } from "../../lib/format";
 import { useAdoptOffer, useOffers, useWishlistItems } from "./hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
@@ -58,12 +56,7 @@ export function OffersSheet({
           Buscando ofertas en otras tiendas… puede tardar unos segundos.
         </p>
       ) : offers.isError ? (
-        <div role="alert" className="flex flex-col items-start gap-2">
-          <p className="text-sm font-semibold">No pudimos cargar las alternativas.</p>
-          <Button variant="plain" onClick={() => void offers.refetch()}>
-            Reintentar
-          </Button>
-        </div>
+        <LoadError onRetry={() => void offers.refetch()}>No pudimos cargar las alternativas.</LoadError>
       ) : !data || total === 0 ? (
         <NoAlternatives summary={data?.summary ?? null} store={store} onRetry={() => void offers.searchAgain()} />
       ) : (
@@ -201,27 +194,19 @@ function OfferRow({
   return (
     <li className="flex flex-col gap-3 rounded-card border-pop border-outline bg-surface p-3 shadow-pop-sm">
       <div className="flex gap-3">
-      <ProductImage src={offer.imageUrl} className="h-20 w-20 rounded-chip" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-xs font-bold text-muted">{offer.storeName}</span>
-        <h4 className="line-clamp-2 text-sm font-bold leading-tight">{offer.title}</h4>
-        <p className="font-display text-lg font-extrabold leading-none">
-          {inBase ? money.format(inBase) : formatMoney(offer.price, offer.currency)}
-        </p>
-        {inBase && !sameCurrency ? <p className="text-xs text-muted">En la tienda: {formatMoney(offer.price, offer.currency)}</p> : null}
-        <div className="flex flex-wrap gap-1.5">
-        <span
-          className={`rounded-chip border-pop border-outline px-2 py-0.5 text-xs font-bold ${
-            diff.cheaper ? "bg-semaphore-green text-on-pink" : "bg-track text-ink"
-          }`}
-        >
-          {diff.text}
-        </span>
-        {imported ? (
-          <span className="rounded-chip border-pop border-dashed border-outline px-2 py-0.5 text-xs font-bold text-ink">Importación</span>
-        ) : null}
+        <ProductImage src={offer.imageUrl} className="h-20 w-20 rounded-chip" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate text-xs font-bold text-muted">{offer.storeName}</span>
+          <h4 className="line-clamp-2 text-sm font-bold leading-tight">{offer.title}</h4>
+          <p className="font-display text-lg font-extrabold leading-none">
+            {inBase ? money.format(inBase) : formatMoney(offer.price, offer.currency)}
+          </p>
+          {inBase && !sameCurrency ? <p className="text-xs text-muted">En la tienda: {formatMoney(offer.price, offer.currency)}</p> : null}
+          <div className="flex flex-wrap gap-1.5">
+            <Chip tone={diff.cheaper ? "green" : "neutral"}>{diff.text}</Chip>
+            {imported ? <Chip tone="outline">Importación</Chip> : null}
+          </div>
         </div>
-      </div>
       </div>
       {/* Los botones van debajo, a todo el ancho de la tarjeta: en la columna angosta de al lado de la foto no entraban */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center [&>*]:w-full sm:[&>*]:w-auto">
@@ -304,7 +289,7 @@ function OfferActions({
         },
         onError: (e) => {
           setConfirming(false);
-          setError(e instanceof ApiError ? e.message : "No se pudo guardar la oferta.");
+          setError(errorMessage(e, "No se pudo guardar la oferta."));
         },
       },
     );
@@ -343,9 +328,7 @@ function OfferActions({
         </>
       )}
       {error ? (
-        <p role="alert" className="basis-full text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText className="basis-full">{error}</ErrorText>
       ) : null}
     </>
   );

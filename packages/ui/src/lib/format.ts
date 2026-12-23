@@ -24,11 +24,19 @@ export function hostnameOf(url: string): string {
   }
 }
 
-/** "2027-06-30" -> "30 jun". Se arma con partes locales para que la zona horaria no corra el día. */
+/**
+ * "30 jun". Un día suelto ("2027-06-30") se arma con partes locales para que la zona horaria no lo corra;
+ * un momento con hora ("2027-06-30T03:00:00.000Z") se muestra en el día local de la persona.
+ */
 export function formatShortDate(isoDate: string): string {
+  if (isoDate.includes("T")) {
+    const moment = new Date(isoDate);
+    return Number.isNaN(moment.getTime()) ? isoDate : shortDay(moment);
+  }
   const [year, month, day] = isoDate.split("-").map(Number);
   if (!year || !month || !day) return isoDate;
-  return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short" })
-    .format(new Date(year, month - 1, day))
-    .replace(".", "");
+  return shortDay(new Date(year, month - 1, day));
 }
+
+const shortDay = (date: Date) =>
+  new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short" }).format(date).replace(".", "");

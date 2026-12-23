@@ -3,9 +3,10 @@ import {
   SUPPORTED_CURRENCIES,
   manualProductDataSchema,
   type WishlistItemView,
+  parseAmount,
 } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Button, Field, Select, TextInput } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { Field, FormActions, Select, TextInput } from "@finwish/ui";
 import { useSetManualData } from "./hooks";
 
 /**
@@ -34,7 +35,7 @@ export function ManualPriceForm({
 
     const parsed = manualProductDataSchema.safeParse({
       title: title.trim() || undefined,
-      price: Number(price.replace(",", ".")),
+      price: parseAmount(price),
       currency,
     });
     if (!parsed.success) {
@@ -51,7 +52,7 @@ export function ManualPriceForm({
       { id: item.id, input: parsed.data },
       {
         onSuccess: onDone,
-        onError: (e) => setError(e instanceof ApiError ? e.message : "No se pudo guardar el precio."),
+        onError: (e) => setError(errorMessage(e, "No se pudo guardar el precio.")),
       },
     );
   }
@@ -89,14 +90,7 @@ export function ManualPriceForm({
           </Select>
         </Field>
       </div>
-      <div className="flex gap-3">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? "Guardando…" : "Guardar precio"}
-        </Button>
-        <Button variant="plain" onClick={onDone}>
-          Cancelar
-        </Button>
-      </div>
+      <FormActions submit="Guardar" busy={save.isPending} onCancel={onDone} />
     </form>
   );
 }

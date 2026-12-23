@@ -1,15 +1,30 @@
 import { useState, type ReactNode } from "react";
 import { isGoogleShoppingUrl, priceDropPercent, type WishlistItemView } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Button, LinkButton } from "../../components/ui";
-import { ArrowDownIcon, ChartIcon, CheckIcon, CoinsIcon, ExternalIcon, PencilIcon, RefreshIcon, TagIcon, TrashIcon } from "../../components/icons";
-import { MenuList, MenuRow } from "../../components/MenuList";
-import { RemoveOption } from "../../components/RemoveOption";
+import { errorMessage } from "@finwish/api-client";
+import {
+  ArrowDownIcon,
+  Button,
+  ChartIcon,
+  CheckIcon,
+  Chip,
+  CoinsIcon,
+  ErrorText,
+  ExternalIcon,
+  formatMoney,
+  hostnameOf,
+  LinkButton,
+  MenuList,
+  MenuRow,
+  PencilIcon,
+  RefreshIcon,
+  RemoveOption,
+  SegmentedProgress,
+  Sheet,
+  TagIcon,
+  TrashIcon,
+} from "@finwish/ui";
 import { ProductImage } from "../../components/ProductImage";
-import { SegmentedProgress } from "../../components/SegmentedProgress";
-import { Sheet } from "../../components/Sheet";
 import { TrafficLightSticker } from "../../components/TrafficLightSticker";
-import { formatMoney, hostnameOf } from "../../lib/format";
 import { EditItemForm } from "./EditItemForm";
 import { ContributionForm, ContributionList, GoalSheetBody } from "./GoalSection";
 import { ManualPriceForm } from "./ManualPriceForm";
@@ -103,12 +118,9 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
   ) : null;
 
   const retryError = retry.error ? (
-    <p role="alert" className="text-xs font-semibold text-ink">
-      {retry.error instanceof ApiError ? retry.error.message : "No se pudo reintentar la lectura."}
-    </p>
+    <ErrorText className="!text-xs">{errorMessage(retry.error, "No se pudo reintentar la lectura.")}</ErrorText>
   ) : null;
 
-  const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
   // Qué se puede quitar, para la pista de la fila ("el precio, la meta o el deseo")
   const removable = [isManual && !purchased ? "el precio" : null, goal && !purchased ? "la meta" : null, "el deseo"].filter(
     (part): part is string => part !== null,
@@ -139,9 +151,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
             </Button>
           </div>
           {update.isError ? (
-            <p role="alert" className="text-sm font-semibold text-ink">
-              {update.error instanceof ApiError ? update.error.message : "No se pudo guardar el cambio."}
-            </p>
+            <ErrorText>{errorMessage(update.error, "No se pudo guardar el cambio.")}</ErrorText>
           ) : null}
         </div>
       ),
@@ -208,7 +218,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
               action="Quitar precio"
               confirmLabel="Sí, quitar precio"
               pending={clearManual.isPending}
-              error={clearManual.error ? errorText(clearManual.error, "No se pudo quitar el precio.") : null}
+              error={clearManual.error ? errorMessage(clearManual.error, "No se pudo quitar el precio.") : null}
               onConfirm={() => clearManual.mutate(item.id, { onSuccess: close })}
             />
           ) : null}
@@ -219,7 +229,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
               action="Quitar meta"
               confirmLabel="Sí, quitar meta"
               pending={removeGoal.isPending}
-              error={removeGoal.error ? errorText(removeGoal.error, "No se pudo quitar la meta.") : null}
+              error={removeGoal.error ? errorMessage(removeGoal.error, "No se pudo quitar la meta.") : null}
               onConfirm={() => removeGoal.mutate(goal.id, { onSuccess: close })}
             />
           ) : null}
@@ -235,7 +245,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
             action="Quitar de la wishlist"
             confirmLabel="Sí, quitar"
             pending={remove.isPending}
-            error={remove.error ? errorText(remove.error, "No se pudo quitar el deseo.") : null}
+            error={remove.error ? errorMessage(remove.error, "No se pudo quitar el deseo.") : null}
             onConfirm={() => remove.mutate(item.id)}
           />
         </div>
@@ -281,11 +291,11 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
                     {money.format(item.priceInBaseCurrency)}
                   </p>
                   {drop !== null ? (
-                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-chip border-pop border-outline bg-semaphore-green px-1.5 text-xs font-bold text-on-pink">
+                    <Chip tone="green" className="whitespace-nowrap !gap-0.5 !px-1.5 !py-0">
                       <ArrowDownIcon size={12} />
                       <span className="sr-only">Bajó </span>
                       {drop} %<span className="sr-only"> desde que lo guardaste</span>
-                    </span>
+                    </Chip>
                   ) : null}
                 </div>
                 {priceNote ? <p className="line-clamp-1 text-xs text-muted">{priceNote}</p> : null}
@@ -317,12 +327,10 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
 
       <div className="min-h-[26px]">
         {purchased ? (
-          <span className="inline-flex items-center gap-1 rounded-chip border-pop border-outline bg-semaphore-green px-2 py-0.5 text-xs font-bold text-on-pink">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
+          <Chip tone="green">
+            <CheckIcon size={12} strokeWidth={3.4} />
             Comprado
-          </span>
+          </Chip>
         ) : item.trafficLight ? (
           <TrafficLightSticker light={item.trafficLight} />
         ) : null}

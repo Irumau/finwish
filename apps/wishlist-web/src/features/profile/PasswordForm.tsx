@@ -1,9 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { changePasswordSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Notice } from "../../components/AuthShell";
-import { PasswordInput } from "../../components/PasswordInput";
-import { Button, Field } from "../../components/ui";
+import { ApiError, errorMessage } from "@finwish/api-client";
+import { Field, fieldErrors, FormActions, Notice, PasswordInput } from "@finwish/ui";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
 
@@ -23,14 +21,12 @@ export function PasswordForm({ onCancel }: { onCancel: () => void }) {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
-    const next: Record<string, string> = {};
     const parsed = changePasswordSchema.safeParse({ currentPassword, newPassword });
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0]);
-        next[key] ??= key === "currentPassword" ? "Ingresá tu contraseña actual." : "La contraseña necesita al menos 8 caracteres.";
-      }
-    }
+    const next: Record<string, string> = parsed.success
+      ? {}
+      : fieldErrors(parsed.error, (key) =>
+          key === "currentPassword" ? "Ingresá tu contraseña actual." : "La contraseña necesita al menos 8 caracteres.",
+        );
     if (!next.newPassword && newPassword === currentPassword) next.newPassword = "La nueva contraseña debe ser distinta de la actual.";
     if (!next.newPassword && repeat !== newPassword) next.repeat = "Las contraseñas no coinciden.";
     setErrors(next);
@@ -45,7 +41,7 @@ export function PasswordForm({ onCancel }: { onCancel: () => void }) {
       });
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setErrors({ currentPassword: e.message });
-      else setFormError(e instanceof ApiError ? e.message : "No se pudo cambiar la contraseña.");
+      else setFormError(errorMessage(e, "No se pudo cambiar la contraseña."));
       setBusy(false);
     }
   }
@@ -85,14 +81,7 @@ export function PasswordForm({ onCancel }: { onCancel: () => void }) {
       <p className="-mt-2 text-sm text-muted">Al cambiarla cerramos la sesión en todos tus dispositivos y vas a entrar de nuevo.</p>
 
       {formError ? <Notice tone="error">{formError}</Notice> : null}
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="plain" disabled={busy} onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Guardar"}
-        </Button>
-      </div>
+      <FormActions submit="Guardar" busy={busy} onCancel={onCancel} />
     </form>
   );
 }

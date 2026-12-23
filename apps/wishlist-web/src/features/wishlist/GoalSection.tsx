@@ -4,10 +4,10 @@ import {
   createSavingsGoalSchema,
   type SavingsGoalView,
   type WishlistItemView,
+  parseAmount,
 } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Button, Field, TextInput } from "../../components/ui";
-import { formatMoney, formatShortDate } from "../../lib/format";
+import { errorMessage } from "@finwish/api-client";
+import { Button, ErrorText, Field, FormActions, formatMoney, formatShortDate, TextInput } from "@finwish/ui";
 import {
   useAddContribution,
   useAvailableGoals,
@@ -18,15 +18,6 @@ import {
 } from "./goal-hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
-/** "1.250,50" o "1250.5" → número. Solo para validar; el API recibe el número ya limpio. */
-function parseAmount(raw: string): number {
-  const text = raw.trim().replace(/\s/g, "");
-  // Si hay coma, el punto es separador de miles: "1.250,50" → "1250.50"
-  const normalized = text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text;
-  return Number(normalized);
-}
-
-const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 /**
  * Cuerpo de la hoja "Crear meta de ahorro": si hay metas libres (por ejemplo la de un deseo que se quitó),
@@ -81,7 +72,7 @@ function AvailableGoalList({
     setError(null);
     link.mutate(
       { itemId: item.id, goalId },
-      { onSuccess: onDone, onError: (e) => setError(messageOf(e, "No se pudo usar la meta.")) },
+      { onSuccess: onDone, onError: (e) => setError(errorMessage(e, "No se pudo usar la meta.")) },
     );
   }
 
@@ -125,9 +116,7 @@ function AvailableGoalList({
         })}
       </ul>
       {error ? (
-        <p role="alert" className="text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText>{error}</ErrorText>
       ) : null}
     </section>
   );
@@ -171,7 +160,7 @@ export function GoalForm({
     }
     create.mutate(
       { itemId: item.id, input: parsed.data },
-      { onSuccess: onDone, onError: (e) => setError(messageOf(e, "No se pudo crear la meta.")) },
+      { onSuccess: onDone, onError: (e) => setError(errorMessage(e, "No se pudo crear la meta.")) },
     );
   }
 
@@ -192,18 +181,9 @@ export function GoalForm({
         <TextInput id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
       {error ? (
-        <p role="alert" className="text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText>{error}</ErrorText>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Creando…" : "Crear meta"}
-        </Button>
-        <Button variant="plain" onClick={onDone}>
-          Cancelar
-        </Button>
-      </div>
+      <FormActions submit="Crear meta" busyLabel="Creando…" busy={create.isPending} onCancel={onDone} />
     </form>
   );
 }
@@ -242,7 +222,7 @@ export function ContributionForm({
     }
     add.mutate(
       { goalId, input: parsed.data },
-      { onSuccess: onDone, onError: (e) => setError(messageOf(e, "No se pudo anotar el aporte.")) },
+      { onSuccess: onDone, onError: (e) => setError(errorMessage(e, "No se pudo anotar el aporte.")) },
     );
   }
 
@@ -261,18 +241,9 @@ export function ContributionForm({
         <TextInput id={`${id}-notes`} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {error ? (
-        <p role="alert" className="text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText>{error}</ErrorText>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={add.isPending}>
-          {add.isPending ? "Anotando…" : "Anotar aporte"}
-        </Button>
-        <Button variant="plain" onClick={onDone}>
-          Cancelar
-        </Button>
-      </div>
+      <FormActions submit="Aportar" busyLabel="Anotando…" busy={add.isPending} onCancel={onDone} />
     </form>
   );
 }
@@ -290,7 +261,7 @@ export function ContributionList({ goalId, baseCurrency }: { goalId: string; bas
       </p>
     );
   }
-  if (isError) return <p role="alert" className="text-sm font-semibold text-ink">No se pudieron cargar los aportes.</p>;
+  if (isError) return <ErrorText>No se pudieron cargar los aportes.</ErrorText>;
   if (data.contributions.length === 0) {
     return <p className="text-sm text-muted">Todavía no anotaste aportes.</p>;
   }

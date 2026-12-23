@@ -1,12 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { resetPasswordSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { AuthShell, Notice } from "../../components/AuthShell";
-import { CodeInput } from "../../components/CodeInput";
-import { PasswordInput } from "../../components/PasswordInput";
-import { Button, Field, TextInput } from "../../components/ui";
-import { useCountdown } from "../../lib/useCountdown";
+import { errorMessage } from "@finwish/api-client";
+import {
+  AuthShell,
+  Button,
+  CodeInput,
+  Field,
+  fieldErrors,
+  Notice,
+  PasswordInput,
+  ResendCodeButton,
+  TextInput,
+  useCountdown,
+} from "@finwish/ui";
 import { api } from "../../services/api";
 
 type ResetState = { email?: string; sent?: boolean } | null;
@@ -32,7 +39,7 @@ export function ResetPasswordPage() {
       setInfo("Si el correo está registrado, te enviamos un código nuevo.");
       restart(RESEND_SECONDS);
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "No se pudo enviar el código.");
+      setFormError(errorMessage(e, "No se pudo enviar el código."));
     }
   }
 
@@ -42,17 +49,15 @@ export function ResetPasswordPage() {
     setInfo(null);
     const parsed = resetPasswordSchema.safeParse({ email, code, newPassword });
     if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0]);
-        next[key] ??=
+      setErrors(
+        fieldErrors(parsed.error, (key) =>
           key === "email"
             ? "Ingresá un correo válido."
             : key === "code"
               ? "El código tiene 6 dígitos."
-              : "La contraseña necesita al menos 8 caracteres.";
-      }
-      setErrors(next);
+              : "La contraseña necesita al menos 8 caracteres.",
+        ),
+      );
       return;
     }
     setErrors({});
@@ -64,7 +69,7 @@ export function ResetPasswordPage() {
         state: { email: parsed.data.email, notice: "Contraseña actualizada. Entrá con la nueva." },
       });
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "No se pudo cambiar la contraseña.");
+      setFormError(errorMessage(e, "No se pudo cambiar la contraseña."));
     } finally {
       setBusy(false);
     }
@@ -125,14 +130,7 @@ export function ResetPasswordPage() {
       </form>
 
       <div className="mt-4 flex flex-col items-center gap-1 text-sm">
-        <Button
-          variant="plain"
-          disabled={left > 0 || !email}
-          onClick={() => void resend()}
-          className="w-full"
-        >
-          {left > 0 ? `Reenviar código en ${left} s` : "Reenviar código"}
-        </Button>
+        <ResendCodeButton left={left} disabled={!email} onResend={() => void resend()} />
         <Link to="/login" className="inline-flex min-h-touch items-center font-bold text-brand-link">
           Volver a entrar
         </Link>

@@ -19,6 +19,7 @@ import {
   type AdoptOfferInput,
   type ChangeEmailInput,
   type ChangePasswordInput,
+  type ConfirmEmailChangeInput,
   type CreateContributionInput,
   type CreatePasswordInput,
   type GoogleLoginInput,
@@ -193,8 +194,11 @@ export function createApiClient(options: ApiClientOptions) {
       /** Crea la primera contraseña con ese código. La sesión sigue abierta. */
       createPassword: (input: CreatePasswordInput) =>
         request("/users/me/password", updateUserResponseSchema, { method: "POST", body: input }),
-      /** Cambia el correo (pide la contraseña). El correo nuevo queda sin verificar y el servidor cierra todas las sesiones. */
+      /** Pide cambiar el correo (con la contraseña): manda un código a la dirección nueva. El correo todavía no cambia. */
       changeEmail: (input: ChangeEmailInput) => requestVoid("/users/me/email", { method: "PUT", body: input }),
+      /** Confirma el cambio con ese código. Cierra las demás sesiones; esta sigue abierta. */
+      confirmEmailChange: (input: ConfirmEmailChangeInput) =>
+        request("/users/me/email/confirm", updateUserResponseSchema, { method: "POST", body: input }),
     },
     goals: {
       /** Metas con su progreso que no están vinculadas a ningún deseo (p. ej. la de un deseo que se borró). */

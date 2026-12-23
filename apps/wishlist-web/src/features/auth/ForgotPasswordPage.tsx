@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { forgotPasswordSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { AuthShell, Notice } from "../../components/AuthShell";
-import { Button, Field, TextInput } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { AuthShell, Button, Field, Notice, TextInput } from "@finwish/ui";
 import { api } from "../../services/api";
 
 export function ForgotPasswordPage() {
@@ -26,7 +25,7 @@ export function ForgotPasswordPage() {
       // Se avanza siempre igual: la pantalla no revela si ese correo tiene cuenta.
       navigate("/nueva-contrasena", { state: { email: parsed.data.email, sent: true } });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudo enviar el código.");
+      setError(errorMessage(e, "No se pudo enviar el código."));
     } finally {
       setBusy(false);
     }

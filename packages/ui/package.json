@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./theme/theme.css": "./src/theme/theme.css",
+    "./theme/base.css": "./src/theme/base.css",
     "./theme/tailwind-preset": "./src/theme/tailwind-preset.ts"
   },
   "scripts": { "typecheck": "tsc --noEmit" },

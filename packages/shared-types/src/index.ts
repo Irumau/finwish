@@ -9,3 +9,4 @@ export * from './url';
 export * from './wishlist.views';
 export * from './price-alerts';
 export * from './stores';
+export * from './amount';

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Button } from "./ui";
+import { Button } from "./Button";
 
 /**
  * Hoja modal reutilizable: usa <dialog> nativo, así el navegador se ocupa del foco, de Esc y del fondo.

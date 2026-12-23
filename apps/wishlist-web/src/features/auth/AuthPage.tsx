@@ -7,10 +7,8 @@ import {
   createUserSchema,
   loginUserSchema,
 } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Notice } from "../../components/AuthShell";
-import { PasswordInput } from "../../components/PasswordInput";
-import { Button, Field, SegmentedTabs, Select, TextInput } from "../../components/ui";
+import { ApiError, errorMessage } from "@finwish/api-client";
+import { Button, Field, fieldErrors, Notice, PasswordInput, SegmentedTabs, Select, TextInput } from "@finwish/ui";
 import { AuthHero } from "./AuthHero";
 import { GoogleButton } from "./GoogleButton";
 import { COUNTRY_NAMES } from "../../lib/countries";
@@ -47,7 +45,7 @@ export function AuthPage() {
     currencyCode: "ARS",
     countryCode: "AR",
   });
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(arrived?.notice ?? null);
@@ -63,7 +61,7 @@ export function AuthPage() {
     event.preventDefault();
     setFormError(null);
     setNotice(null);
-    setFieldErrors({});
+    setInvalidFields({});
 
     // El mismo schema que usa el API valida el formulario antes de enviar nada.
     const result =
@@ -72,12 +70,7 @@ export function AuthPage() {
         : createUserSchema.safeParse(values);
 
     if (!result.success) {
-      const errors: Record<string, string> = {};
-      for (const issue of result.error.issues) {
-        const key = String(issue.path[0]);
-        errors[key] ??= FIELD_MESSAGES[key] ?? "Revisá este campo.";
-      }
-      setFieldErrors(errors);
+      setInvalidFields(fieldErrors(result.error, (key) => FIELD_MESSAGES[key] ?? "Revisá este campo."));
       return;
     }
 
@@ -100,15 +93,15 @@ export function AuthPage() {
         navigate("/verificar", { state: { email: values.email.trim().toLowerCase(), autoSend: true } });
         return;
       }
-      setFormError(e instanceof ApiError ? e.message : "No se pudo completar la acción.");
+      setFormError(errorMessage(e, "No se pudo completar la acción."));
     } finally {
       setBusy(false);
     }
   }
 
-  const err = (key: string) => fieldErrors[key];
-  const invalid = (key: string) => (fieldErrors[key] ? true : undefined);
-  const described = (key: string) => (fieldErrors[key] ? `${key}-error` : undefined);
+  const err = (key: string) => invalidFields[key];
+  const invalid = (key: string) => (invalidFields[key] ? true : undefined);
+  const described = (key: string) => (invalidFields[key] ? `${key}-error` : undefined);
 
   return (
     <div className="min-h-screen bg-bg md:grid md:grid-cols-2">
@@ -122,7 +115,7 @@ export function AuthPage() {
             value={mode}
             onChange={(target) => {
               setMode(target);
-              setFieldErrors({});
+              setInvalidFields({});
               setFormError(null);
             }}
             options={[
@@ -219,11 +212,7 @@ export function AuthPage() {
 
             {notice ? <Notice tone="ok">{notice}</Notice> : null}
 
-            {formError ? (
-              <p role="alert" className="rounded-chip border-pop border-outline bg-semaphore-red px-3 py-2 font-semibold text-on-pink">
-                {formError}
-              </p>
-            ) : null}
+            {formError ? <Notice tone="error">{formError}</Notice> : null}
 
             {mode === "login" ? (
               <Link to="/olvide-mi-contrasena" className="-my-1 inline-flex min-h-touch items-center self-start font-bold text-brand-link">

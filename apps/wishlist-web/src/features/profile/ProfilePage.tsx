@@ -1,10 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { Button, Notice, PageHeader, PencilIcon, Sheet, ThemeChoice } from "@finwish/ui";
 import { AppShell } from "../../components/AppShell";
-import { Notice } from "../../components/AuthShell";
-import { Button } from "../../components/ui";
-import { PencilIcon } from "../../components/icons";
-import { Sheet } from "../../components/Sheet";
 import { COUNTRY_NAMES } from "../../lib/countries";
 import { logout } from "../../services/session";
 import { useAuth } from "../../store/auth";
@@ -14,7 +11,6 @@ import { NameForm } from "./NameForm";
 import { PasswordForm } from "./PasswordForm";
 import { PriceAlertsToggle } from "./PriceAlertsToggle";
 import { RegionForm } from "./RegionForm";
-import { ThemeChoice } from "./ThemeChoice";
 
 type SheetName = "name" | "region" | "email" | "password" | "create-password";
 
@@ -51,22 +47,14 @@ export function ProfilePage() {
   const sheets: Record<SheetName, { title: string; body: ReactNode }> = {
     name: { title: "Cambiar nombre", body: <NameForm onDone={done} /> },
     region: { title: "País y moneda", body: <RegionForm onDone={done} /> },
-    email: { title: "Cambiar correo", body: <EmailForm onCancel={() => setSheet(null)} /> },
+    email: { title: "Cambiar correo", body: <EmailForm onDone={done} /> },
     "create-password": { title: "Crear contraseña", body: <CreatePasswordForm onDone={done} /> },
     password: { title: "Cambiar contraseña", body: <PasswordForm onCancel={() => setSheet(null)} /> },
   };
 
   return (
     <AppShell>
-      <header className="relative overflow-hidden rounded-b-band bg-band pb-6 pt-6 text-white">
-        <div aria-hidden="true" className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-band-accent" />
-        <div className="relative mx-auto max-w-md px-5">
-          <h1 className="font-display text-[28px] font-extrabold leading-tight">Perfil</h1>
-          <p className="text-[13px] font-semibold text-band-text">
-            {user.firstName} {user.lastName}
-          </p>
-        </div>
-      </header>
+      <PageHeader title="Perfil" subtitle={`${user.firstName} ${user.lastName}`} />
 
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-5">
         {welcome && !saved ? (

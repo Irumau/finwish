@@ -6,9 +6,10 @@ import {
   type UpdateSavingsGoalInput,
   type UpdateWishlistItemInput,
   type WishlistItemView,
+  parseAmount,
 } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Button, Field, Select, TextArea, TextInput } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { ErrorText, Field, FormActions, Select, TextArea, TextInput } from "@finwish/ui";
 import { useAuth } from "../../store/auth";
 import { useUpdateGoal } from "./goal-hooks";
 import { useUpdateItem } from "./hooks";
@@ -18,12 +19,6 @@ const PRIORITY_LABELS: Record<(typeof WISHLIST_PRIORITIES)[number], string> = {
   MEDIUM: "Media",
   HIGH: "Alta",
 };
-
-/** "1.250,50" o "1250.5" → número (solo para validar; el API recibe el número ya limpio). */
-function parseAmount(raw: string): number {
-  const text = raw.trim().replace(/\s/g, "");
-  return Number(text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text);
-}
 
 /** Los importes llegan como "100.00": se comparan como número para no marcar cambios que no lo son. */
 const sameAmount = (a: string | null, b: number | null) => (a === null ? b === null : b !== null && Number(a) === b);
@@ -111,7 +106,7 @@ export function EditItemForm({
       if (goal && goalCheck?.success) await updateGoal.mutateAsync({ goalId: goal.id, input: goalCheck.data });
       onDone();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudieron guardar los cambios.");
+      setError(errorMessage(e, "No se pudieron guardar los cambios."));
     } finally {
       setBusy(false);
     }
@@ -166,18 +161,9 @@ export function EditItemForm({
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText>{error}</ErrorText>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>
-          {busy ? "Guardando…" : "Guardar cambios"}
-        </Button>
-        <Button variant="plain" onClick={onDone}>
-          Cancelar
-        </Button>
-      </div>
+      <FormActions submit="Guardar" busy={busy} onCancel={onDone} />
     </form>
   );
 }

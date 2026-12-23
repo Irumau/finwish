@@ -87,6 +87,10 @@ export const changeEmailSchema = z.object({
   currentPassword: currentPasswordField,
 });
 
+/** Segundo paso del cambio de correo: el código que llegó a la dirección nueva. Recién acá cambia el correo. */
+export const confirmEmailChangeSchema = z.object({ newEmail: emailField, code: otpCodeField });
+export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
+
 export const userSchema = createUserSchema
   .omit({ password: true })
   .extend({

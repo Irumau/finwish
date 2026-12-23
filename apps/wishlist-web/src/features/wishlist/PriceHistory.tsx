@@ -1,8 +1,6 @@
 import { Link } from "react-router-dom";
 import { MIN_PRICE_DROP, priceDropPercent, type PriceHistoryResponse, type WishlistItemView } from "@finwish/shared-types";
-import { ChevronRightIcon } from "../../components/icons";
-import { Button } from "../../components/ui";
-import { formatMoney } from "../../lib/format";
+import { Button, ChevronRightIcon, formatMoney, LoadError } from "@finwish/ui";
 import { useAuth } from "../../store/auth";
 import { usePriceHistory } from "./hooks";
 import { PriceChart, type ChartPoint } from "./PriceChart";
@@ -43,14 +41,7 @@ export function PriceHistory({
     );
   }
   if (history.isError) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-2">
-        <p className="text-sm font-semibold">No pudimos cargar el historial.</p>
-        <Button variant="plain" onClick={() => void history.refetch()}>
-          Reintentar
-        </Button>
-      </div>
-    );
+    return <LoadError onRetry={() => void history.refetch()}>No pudimos cargar el historial.</LoadError>;
   }
 
   const { currency } = history.data;

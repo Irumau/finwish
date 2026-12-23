@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ApiError } from "@finwish/api-client";
-import { Checkbox } from "../../components/ui";
+import { errorMessage } from "@finwish/api-client";
+import { Checkbox, ErrorText } from "@finwish/ui";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
 
@@ -18,7 +18,7 @@ export function PriceAlertsToggle() {
     try {
       setUser((await api.users.update({ priceAlertsEmail })).user);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudo guardar el cambio.");
+      setError(errorMessage(e, "No se pudo guardar el cambio."));
     } finally {
       setBusy(false);
     }
@@ -30,9 +30,7 @@ export function PriceAlertsToggle() {
         Avisarme por correo cuando baje el precio de un deseo
       </Checkbox>
       {error ? (
-        <p role="alert" className="text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText>{error}</ErrorText>
       ) : null}
     </div>
   );

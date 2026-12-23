@@ -27,17 +27,3 @@ export function AuthShell({ title, intro, children }: { title: string; intro?: R
     </div>
   );
 }
-
-/** Mensaje de error (rojo) o de aviso (verde) con el mismo aspecto en todas las pantallas. */
-export function Notice({ tone, children }: { tone: "error" | "ok"; children: ReactNode }) {
-  return (
-    <p
-      role={tone === "error" ? "alert" : "status"}
-      className={`rounded-chip border-pop border-outline px-3 py-2 font-semibold text-on-pink ${
-        tone === "error" ? "bg-semaphore-red" : "bg-semaphore-green"
-      }`}
-    >
-      {children}
-    </p>
-  );
-}

@@ -236,6 +236,33 @@ export function renderEmail(data: EmailJobData, options: RenderOptions): Rendere
     };
   }
 
+  if (data.type === "change-email") {
+    const note = `Vence en ${data.expiresInMinutes} minutos`;
+    const footnote =
+      "Si no pediste este cambio, ignorá este correo: no pasa nada. Nadie de FinWish te va a pedir este código.";
+    return {
+      subject: `${data.code} es tu código para cambiar el correo`,
+      html: layout(
+        {
+          preheader: `Código para confirmar tu correo nuevo: ${data.code}. ${note}.`,
+          title: "Confirmá tu correo nuevo",
+          paragraphs: [`Hola ${name}, ingresá este código en FinWish para empezar a usar esta dirección en tu cuenta.`],
+          code: data.code,
+          codeNote: note,
+          footnote,
+        },
+        options,
+      ),
+      text: textVersion({
+        title: "Confirmá tu correo nuevo",
+        lines: [`Hola ${data.firstName}, ingresá este código en FinWish para empezar a usar esta dirección en tu cuenta.`],
+        code: data.code,
+        note,
+        footnote,
+      }),
+    };
+  }
+
   if (data.type === "create-password") {
     const note = `Vence en ${data.expiresInMinutes} minutos`;
     const footnote =
@@ -268,7 +295,7 @@ export function renderEmail(data: EmailJobData, options: RenderOptions): Rendere
   if (data.type === "email-changed") {
     const footnote =
       "Si no fuiste vos, alguien conoce tu contraseña: cambiala en los otros sitios donde la uses. Es el último correo que mandamos a esta dirección.";
-    const line = `el correo de tu cuenta cambió a ${data.newEmail}. Desde ahora entrás con ese correo. Por seguridad cerramos las sesiones que tenías abiertas.`;
+    const line = `el correo de tu cuenta cambió a ${data.newEmail}. Desde ahora entrás con ese correo. Por seguridad cerramos las sesiones de tus otros dispositivos.`;
     return {
       subject: "Cambiaste el correo de tu cuenta de FinWish",
       html: layout(

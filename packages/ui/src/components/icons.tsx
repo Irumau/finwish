@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+type IconProps = { size?: number; /** Subirlo en tamaños chicos (12 px), donde el trazo normal se pierde. */ strokeWidth?: number };
+
 /** Íconos de trazo (24×24, `currentColor`) para botones y filas de menú. Siempre decorativos: el texto va al lado. */
-function Svg({ size = 20, children }: { size?: number; children: ReactNode }) {
+function Svg({ size = 20, strokeWidth = 2.4, children }: IconProps & { children: ReactNode }) {
   return (
     <svg
       width={size}
@@ -9,7 +11,7 @@ function Svg({ size = 20, children }: { size?: number; children: ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.4"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -18,8 +20,6 @@ function Svg({ size = 20, children }: { size?: number; children: ReactNode }) {
     </svg>
   );
 }
-
-type IconProps = { size?: number };
 
 export const PencilIcon = (p: IconProps) => (
   <Svg {...p}>

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button } from "./ui";
+import { Button } from "./Button";
+import { ErrorText } from "./feedback";
 
 /**
  * Una acción que borra algo, explicada y con confirmación en dos pasos ("Quitar…" → "Sí, quitar" / "Cancelar").
@@ -45,9 +46,7 @@ export function RemoveOption({
         </Button>
       )}
       {error ? (
-        <p role="alert" className="text-sm font-semibold text-ink">
-          {error}
-        </p>
+        <ErrorText>{error}</ErrorText>
       ) : null}
     </section>
   );

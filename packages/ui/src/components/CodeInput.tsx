@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes } from "react";
-import { TextInput } from "./ui";
+import { TextInput } from "./fields";
 
 /**
  * Campo para el código de 6 dígitos. Un solo input (no seis casillas): así funcionan el pegado,

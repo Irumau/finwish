@@ -9,11 +9,12 @@ import {
   changePasswordSchema,
   createPasswordSchema,
   changeEmailSchema,
+  confirmEmailChangeSchema,
   NO_PASSWORD_CODE,
 } from "@finwish/shared-types";
 import argon2 from "argon2";
-import { revokeAllUserTokens } from "../auth/tokens.service";
-import { sendVerificationCode } from "../auth/verification.service";
+import { setRefreshCookie } from "../auth/auth.cookies";
+import { createRefreshToken, revokeAllUserTokens } from "../auth/tokens.service";
 import { checkOtp, issueOtp, OTP_TTL_MINUTES } from "../auth/otp.service";
 import { enqueueEmail } from "../../queues/email.queue";
 import { maskEmail } from "../../lib/mask-email";
@@ -24,6 +25,11 @@ const NO_PASSWORD = {
   message:
     "Tu cuenta entra con Google y todavía no tiene contraseña. Creá una desde tu perfil.",
 };
+
+const EMAIL_TAKEN = { message: "El correo ya está registrado" };
+const INVALID_CODE = { message: "El código es incorrecto o ya venció. Pedí uno nuevo." };
+/** El código de cambio de correo vale solo para esta cuenta Y esta dirección nueva. */
+const changeSubject = (userId: string, newEmail: string) => `${userId}:${newEmail}`;
 
 const HAS_PASSWORD = { message: "Tu cuenta ya tiene contraseña. Para cambiarla te pedimos la actual." };
 
@@ -86,40 +92,72 @@ export default async function userRoutes(app: FastifyInstance) {
           message: "El nuevo correo debe ser distinto",
         });
 
-      try {
-        await db
-          .update(users)
-          .set({
-            email: newEmail,
-            emailVerifiedAt: null, // el correo nuevo hay que confirmarlo con un código
-            updatedAt: new Date(),
-          })
-          .where(eq(users.id, userId));
+      const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, newEmail)).limit(1);
+      if (taken) return reply.code(409).send(EMAIL_TAKEN);
 
-        await revokeAllUserTokens(userId);
-        await sendVerificationCode({ email: newEmail, firstName: user.firstName }).catch((error: Error) => {
-          console.error("[users] no se pudo encolar el correo de verificación:", error.message);
+      // El correo todavía NO cambia: primero hay que demostrar que la dirección nueva existe y es suya.
+      // null = se pidió otro código hace menos de un minuto: ese sigue sirviendo
+      const code = await issueOtp("change", changeSubject(userId, newEmail));
+      if (code) {
+        await enqueueEmail({
+          type: "change-email",
+          to: newEmail,
+          firstName: user.firstName,
+          code,
+          expiresInMinutes: OTP_TTL_MINUTES,
         });
-        // Aviso al correo anterior: si no fue el dueño, es la única forma de que se entere
-        if (user.emailVerifiedAt) {
-          await enqueueEmail({
-            type: "email-changed",
-            to: user.email,
-            firstName: user.firstName,
-            newEmail: maskEmail(newEmail),
-          }).catch((error: Error) => {
-            console.error("[users] no se pudo encolar el aviso al correo anterior:", error.message);
-          });
-        }
-        return reply.code(204).send();
+      }
+      return reply.code(202).send();
+    },
+  );
+
+  // Segundo paso: con el código que llegó a la dirección nueva se hace el cambio.
+  app.post(
+    "/users/me/email/confirm",
+    { preHandler: authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const result = confirmEmailChangeSchema.safeParse(request.body);
+      if (!result.success) return reply.code(400).send({ details: result.error.issues });
+      const { newEmail, code } = result.data;
+      const userId = request.user.sub;
+
+      const [user] = await db.select().from(users).where(eq(users.id, userId));
+      if (!user) return reply.code(404).send({ message: "Usuario no encontrado" });
+
+      if ((await checkOtp("change", changeSubject(userId, newEmail), code)) !== "ok") {
+        return reply.code(403).send(INVALID_CODE);
+      }
+
+      let updated;
+      try {
+        [updated] = await db
+          .update(users)
+          .set({ email: newEmail, emailVerifiedAt: new Date(), updatedAt: new Date() })
+          .where(eq(users.id, userId))
+          .returning();
       } catch (error) {
-        if (isUniqueViolation(error)) {
-          return reply
-            .code(409)
-            .send({ message: "El correo ya está registrado" });
-        }
+        // Otra persona registró ese correo mientras tanto
+        if (isUniqueViolation(error)) return reply.code(409).send(EMAIL_TAKEN);
         throw error;
       }
+      if (!updated) return reply.code(404).send({ message: "Usuario no encontrado" });
+
+      // Se cierran las demás sesiones; la de este dispositivo sigue con un refresh token nuevo
+      await revokeAllUserTokens(userId);
+      setRefreshCookie(reply, await createRefreshToken(userId));
+
+      // Aviso al correo anterior: si no fue el dueño, es la única forma de que se entere
+      if (user.emailVerifiedAt) {
+        await enqueueEmail({
+          type: "email-changed",
+          to: user.email,
+          firstName: user.firstName,
+          newEmail: maskEmail(newEmail),
+        }).catch((error: Error) => {
+          console.error("[users] no se pudo encolar el aviso al correo anterior:", error.message);
+        });
+      }
+      return reply.send({ message: "Correo actualizado", user: toPublicUser(updated) });
     },
   );
 
@@ -213,7 +251,7 @@ export default async function userRoutes(app: FastifyInstance) {
       if (user.passwordHash) return reply.code(409).send(HAS_PASSWORD);
 
       if ((await checkOtp("create", user.email, result.data.code)) !== "ok") {
-        return reply.code(403).send({ message: "El código es incorrecto o ya venció. Pedí uno nuevo." });
+        return reply.code(403).send(INVALID_CODE);
       }
 
       const [updated] = await db

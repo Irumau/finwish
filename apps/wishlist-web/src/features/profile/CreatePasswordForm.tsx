@@ -1,11 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createPasswordSchema } from "@finwish/shared-types";
-import { ApiError } from "@finwish/api-client";
-import { Notice } from "../../components/AuthShell";
-import { CodeInput } from "../../components/CodeInput";
-import { PasswordInput } from "../../components/PasswordInput";
-import { Button, Field } from "../../components/ui";
-import { useCountdown } from "../../lib/useCountdown";
+import { ApiError, errorMessage } from "@finwish/api-client";
+import { Button, CodeInput, Field, fieldErrors, Notice, PasswordInput, ResendCodeButton, useCountdown } from "@finwish/ui";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
 
@@ -34,7 +30,7 @@ export function CreatePasswordForm({ onDone }: { onDone: (message: string | null
       setSent(true);
       restart(RESEND_SECONDS);
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "No se pudo enviar el código.");
+      setFormError(errorMessage(e, "No se pudo enviar el código."));
     } finally {
       setBusy(false);
     }
@@ -46,12 +42,11 @@ export function CreatePasswordForm({ onDone }: { onDone: (message: string | null
     setFormError(null);
     const parsed = createPasswordSchema.safeParse({ code, newPassword });
     if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0]);
-        next[key] ??= key === "code" ? "El código tiene 6 dígitos." : "La contraseña necesita al menos 8 caracteres.";
-      }
-      setErrors(next);
+      setErrors(
+        fieldErrors(parsed.error, (key) =>
+          key === "code" ? "El código tiene 6 dígitos." : "La contraseña necesita al menos 8 caracteres.",
+        ),
+      );
       return;
     }
     setErrors({});
@@ -61,7 +56,7 @@ export function CreatePasswordForm({ onDone }: { onDone: (message: string | null
       onDone("Listo, ya podés entrar también con tu correo y contraseña.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setErrors({ code: e.message });
-      else setFormError(e instanceof ApiError ? e.message : "No se pudo crear la contraseña.");
+      else setFormError(errorMessage(e, "No se pudo crear la contraseña."));
       setBusy(false);
     }
   }
@@ -112,9 +107,7 @@ export function CreatePasswordForm({ onDone }: { onDone: (message: string | null
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Guardando…" : "Crear contraseña"}
           </Button>
-          <Button variant="plain" className="w-full" disabled={busy || left > 0} onClick={() => void sendCode()}>
-            {left > 0 ? `Reenviar código en ${left} s` : "Reenviar código"}
-          </Button>
+          <ResendCodeButton left={left} disabled={busy} onResend={() => void sendCode()} />
         </>
       ) : (
         <Button type="submit" className="w-full" disabled={busy}>

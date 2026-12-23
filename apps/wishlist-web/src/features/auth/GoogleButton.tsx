@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ApiError } from "@finwish/api-client";
+import { errorMessage } from "@finwish/api-client";
 import { api } from "../../services/api";
 import { useAuth } from "../../store/auth";
 
@@ -84,7 +84,7 @@ export function GoogleButton({
               if (session.isNewUser) navigate("/perfil", { replace: true, state: { welcome: true } });
               else navigate("/", { replace: true });
             } catch (e) {
-              onError(e instanceof ApiError ? e.message : "No se pudo entrar con Google.");
+              onError(errorMessage(e, "No se pudo entrar con Google."));
             }
           },
         });

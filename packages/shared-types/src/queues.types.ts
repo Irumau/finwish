@@ -28,6 +28,8 @@ export const offersSummaryKey = (productId: string, country: string) => `offers:
 export type EmailJobData =
   | { type: "verify-email"; to: string; firstName: string; code: string; expiresInMinutes: number }
   | { type: "reset-password"; to: string; firstName: string; code: string; expiresInMinutes: number }
+  /** Va al correo NUEVO, para confirmarlo antes de cambiarlo. */
+  | { type: "change-email"; to: string; firstName: string; code: string; expiresInMinutes: number }
   | { type: "create-password"; to: string; firstName: string; code: string; expiresInMinutes: number }
   | { type: "password-changed"; to: string; firstName: string }
   /** Va al correo ANTERIOR. `newEmail` ya viene enmascarado ("m***@gmail.com"). */
