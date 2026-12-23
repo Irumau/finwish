@@ -31,15 +31,17 @@ export function RecordForm({
   record,
   baseCurrency,
   initialDay = today(),
+  initialType = "EXPENSE",
   onDone,
 }: {
   record: RecordView | null;
   baseCurrency: string;
   /** Fecha propuesta para un movimiento nuevo. Si no es hoy, los detalles se abren para que se vea. */
   initialDay?: string | undefined;
+  initialType?: RecordView["type"] | undefined;
   onDone: () => void;
 }) {
-  const [type, setType] = useState<RecordView["type"]>(record?.type ?? "EXPENSE");
+  const [type, setType] = useState<RecordView["type"]>(record?.type ?? initialType);
   const [amount, setAmount] = useState(record ? editable(record.originalAmount) : "");
   const [category, setCategory] = useState(record?.category ?? "");
   const [day, setDay] = useState(record ? dayOf(new Date(record.transactionDate)) : initialDay);

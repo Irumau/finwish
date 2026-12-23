@@ -42,5 +42,16 @@ export const financeSummaryResponseSchema = z.object({
   available: money,
 });
 
+/** Racha: días seguidos en los que la persona anotó algo (un movimiento, un aporte o un gasto evitado). */
+export const streakResponseSchema = z.object({
+  /** Sigue viva si lo último se anotó ayer: hoy todavía hay tiempo. */
+  current: z.number(),
+  /** Hoy en la zona horaria pedida. */
+  today: z.string(),
+  /** Días con algo anotado entre los últimos siete, del más nuevo al más viejo. */
+  recentDays: z.array(z.string()),
+});
+
+export type Streak = z.infer<typeof streakResponseSchema>;
 export type RecordView = z.infer<typeof recordViewSchema>;
 export type FinanceSummary = z.infer<typeof financeSummaryResponseSchema>;

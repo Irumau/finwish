@@ -2,31 +2,70 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
-import { Button, LoadError, PageHeader, PlusIcon } from "@finwish/ui";
-import { useTodayRecords } from "../records/hooks";
+import { Button, LoadError, PageHeader, PlusIcon, SparkIcon } from "@finwish/ui";
+import { currentMonth } from "../records/dates";
+import { useMonthSummary, useStreak, useTodayRecords } from "../records/hooks";
 import { RecordEditor } from "../records/RecordEditor";
 import { RecordList } from "../records/RecordList";
+import { AvailableRing } from "./AvailableRing";
+import { AvoidedSheet } from "./AvoidedSheet";
+import { NearestGoalCard } from "./GoalCard";
+import { useActiveGoals } from "./hooks";
+import { StreakBadge, StreakWeek } from "./StreakWeek";
 
 const todayText = () => {
   const text = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-/** Inicio de la app de gastos: anotar y ver lo de hoy. El disponible, la racha y la meta más cercana van acá. */
+const mainAction = "min-h-[56px] px-2 font-display text-[15px] font-extrabold leading-tight min-[360px]:text-base";
+
+/** Inicio de la app de gastos: cuánto queda este mes, la racha, la meta más cercana y lo de hoy. */
 export function HomePage() {
   const user = useAuth((s) => s.user);
   const records = useTodayRecords();
-  const [adding, setAdding] = useState(false);
+  const summary = useMonthSummary(currentMonth());
+  const streak = useStreak();
+  const goals = useActiveGoals();
+  const [open, setOpen] = useState<"expense" | "income" | "avoided" | null>(null);
   if (!user) return null;
+  const close = () => setOpen(null);
 
   return (
     <AppShell>
-      <PageHeader title={`¡Hola, ${user.firstName}!`} subtitle={todayText()} />
+      <PageHeader title={`¡Hola, ${user.firstName}!`} subtitle={todayText()} aside={streak.data?.current ? <StreakBadge days={streak.data.current} /> : null}>
+        {summary.isError ? (
+          <div className="flex flex-col items-center gap-2 py-4 text-center">
+            <p className="font-semibold">No pudimos calcular tu disponible.</p>
+            <Button variant="plain" onClick={() => void summary.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : (
+          <AvailableRing summary={summary.data} onAddIncome={() => setOpen("income")} />
+        )}
+        <StreakWeek streak={streak.data} />
+      </PageHeader>
+
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5">
-        <Button className="min-h-[56px] w-full font-display text-base font-extrabold" onClick={() => setAdding(true)}>
-          <PlusIcon strokeWidth={3} />
-          Registrar
-        </Button>
+        <div className="grid grid-cols-2 gap-3">
+          <Button className={mainAction} onClick={() => setOpen("expense")}>
+            <PlusIcon strokeWidth={3} />
+            Registrar
+          </Button>
+          <Button variant="plain" className={mainAction} onClick={() => setOpen("avoided")}>
+            <span className="shrink-0 text-brand-purple">
+              <SparkIcon />
+            </span>
+            <span className="text-left">Gasto evitado</span>
+          </Button>
+        </div>
+
+        {goals.isError ? (
+          <LoadError onRetry={() => void goals.refetch()}>{errorMessage(goals.error, "No pudimos cargar tus metas.")}</LoadError>
+        ) : goals.data ? (
+          <NearestGoalCard goal={goals.data[0]} currency={user.currencyCode} />
+        ) : null}
 
         <section>
           <div className="flex items-center justify-between gap-3">
@@ -49,8 +88,14 @@ export function HomePage() {
         </section>
       </main>
 
-      {adding ? (
-        <RecordEditor record={null} baseCurrency={user.currencyCode} onClose={() => setAdding(false)} />
+      {open === "avoided" ? <AvoidedSheet currency={user.currencyCode} onClose={close} /> : null}
+      {open === "expense" || open === "income" ? (
+        <RecordEditor
+          record={null}
+          baseCurrency={user.currencyCode}
+          initialType={open === "income" ? "INCOME" : "EXPENSE"}
+          onClose={close}
+        />
       ) : null}
     </AppShell>
   );

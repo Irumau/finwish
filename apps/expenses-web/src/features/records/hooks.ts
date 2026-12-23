@@ -5,7 +5,7 @@ import { monthRange, today } from "./dates";
 
 const PAGE_SIZE = 50;
 /** Todo lo de movimientos cuelga de esta clave: cualquier cambio vuelve a pedir listas, totales y categorías. */
-const financeKey = ["finance"] as const;
+export const financeKey = ["finance"] as const;
 
 /** Movimientos de un mes, de a páginas. */
 export function useMonthRecords(month: string, type?: RecordView["type"]) {
@@ -28,6 +28,11 @@ export function useTodayRecords() {
 
 export function useMonthSummary(month: string) {
   return useQuery({ queryKey: [...financeKey, "summary", month], queryFn: () => api.finance.summary(monthRange(month)) });
+}
+
+/** Días seguidos anotando. La clave lleva el día para que a medianoche se vuelva a pedir. */
+export function useStreak() {
+  return useQuery({ queryKey: [...financeKey, "streak", today()], queryFn: () => api.finance.streak() });
 }
 
 export function useUsedCategories() {

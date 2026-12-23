@@ -14,10 +14,12 @@ import {
   listRecordsQuerySchema,
   idParamSchema,
   updateRecordSchema,
+  streakQuerySchema,
   summaryQuerySchema,
 } from "@finwish/shared-types";
-import { and, count, desc, eq, gte, isNull, lt, ne, sum } from "drizzle-orm";
-import { currentMonthRange, dayRange } from "../../lib/dates";
+import { and, count, desc, eq, gte, isNull, lt, ne, sql, sum } from "drizzle-orm";
+import { currentMonthRange, dayRange, todayIn } from "../../lib/dates";
+import { currentStreak, recentDays } from "../../lib/streak";
 import { fromCents, toCents } from "../../lib/money";
 import { convertToBase } from "../currency/currency.service";
 import { toPublicRecord } from "./finance.mapper";
@@ -329,6 +331,27 @@ export default async function financeRoutes(app: FastifyInstance) {
       .orderBy(desc(count()), financialRecords.category)
       .limit(40);
     return reply.send({ categories });
+  });
+
+  // Racha: cuenta el día en que se anotó (`created_at`), no la fecha del movimiento. Los aportes a metas también suman:
+  // un "gasto evitado" es la forma de anotar un día sin gastos.
+  app.get("/finance/streak", { preHandler: authenticate }, async (request, reply) => {
+    const result = streakQuerySchema.safeParse(request.query);
+    if (!result.success) return reply.code(400).send({ details: result.error.issues });
+    const { timeZone } = result.data;
+    const userId = request.user.sub;
+
+    const { rows } = await db.execute<{ day: string }>(sql`
+      select to_char(at at time zone ${timeZone}, 'YYYY-MM-DD') as day from (
+        select ${financialRecords.createdAt} as at from ${financialRecords} where ${financialRecords.userId} = ${userId}
+        union all
+        select ${wishlistContributions.contributionDate} from ${wishlistContributions} where ${wishlistContributions.userId} = ${userId}
+      ) logged
+      where at is not null
+      group by 1`);
+    const days = rows.map((row) => row.day);
+    const today = todayIn(timeZone);
+    return reply.send({ current: currentStreak(days, today), today, recentDays: recentDays(days, today) });
   });
 
   app.get(

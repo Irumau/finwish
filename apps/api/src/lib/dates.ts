@@ -20,9 +20,13 @@ export function dayRange(date: string, timeZone = "UTC"): { start: Date; endExcl
   return { start: startOfDay(date, timeZone), endExclusive: startOfDay(next.toISOString().slice(0, 10), timeZone) };
 }
 
+/** El día de hoy en esa zona horaria, como "YYYY-MM-DD". */
+export const todayIn = (timeZone = "UTC", now = new Date()) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(now);
+
 /** Mes actual en esa zona horaria: del día 1 al último día, como "YYYY-MM-DD". */
 export function currentMonthRange(now = new Date(), timeZone = "UTC"): { from: string; to: string } {
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(now);
+  const today = todayIn(timeZone, now);
   const [year = 0, month = 1] = today.split("-").map(Number);
   const last = new Date(Date.UTC(year, month, 0)); // día 0 del mes siguiente = último del actual
   return { from: `${today.slice(0, 7)}-01`, to: last.toISOString().slice(0, 10) };

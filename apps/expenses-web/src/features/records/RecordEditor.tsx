@@ -7,16 +7,18 @@ export function RecordEditor({
   record,
   baseCurrency,
   initialDay,
+  initialType,
   onClose,
 }: {
   record: RecordView | null;
   baseCurrency: string;
   initialDay?: string;
+  initialType?: RecordView["type"];
   onClose: () => void;
 }) {
   return (
     <Sheet title={record ? "Editar registro" : "Registrar"} onClose={onClose}>
-      <RecordForm record={record} baseCurrency={baseCurrency} initialDay={initialDay} onDone={onClose} />
+      <RecordForm record={record} baseCurrency={baseCurrency} initialDay={initialDay} initialType={initialType} onDone={onClose} />
     </Sheet>
   );
 }

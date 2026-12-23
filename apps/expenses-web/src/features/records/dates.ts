@@ -29,6 +29,16 @@ export function monthLabel(month: string): string {
   return `${capitalize(new Date(year, index, 1).toLocaleDateString("es-AR", { month: "long" }))} ${year}`;
 }
 
+/** Cuántos días le quedan al mes, contando hoy. */
+export const daysLeftInMonth = () => Number(monthRange(currentMonth()).to.slice(8)) - new Date().getDate() + 1;
+
+/** Los siete días de esta semana, de lunes a domingo. */
+export function weekDays(): string[] {
+  const now = new Date();
+  const monday = now.getDate() - ((now.getDay() + 6) % 7);
+  return Array.from({ length: 7 }, (_, i) => dayOf(new Date(now.getFullYear(), now.getMonth(), monday + i)));
+}
+
 /** "Hoy", "Ayer" o "Lunes 21": el mes ya está arriba de la lista. */
 export function dayLabel(day: string): string {
   if (day === today()) return "Hoy";

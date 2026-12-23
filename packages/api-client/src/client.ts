@@ -24,6 +24,7 @@ import {
   listRecordsResponseSchema,
   recordCategoriesResponseSchema,
   recordResponseSchema,
+  streakResponseSchema,
   type CreateContributionInput,
   type CreateRecordInput,
   type RecordView,
@@ -220,6 +221,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(`/finance/records?${periodQuery(query)}`, listRecordsResponseSchema),
       summary: (query: { from: string; to: string }) =>
         request(`/finance/summary?${periodQuery(query)}`, financeSummaryResponseSchema),
+      /** Días seguidos anotando algo, en la hora local de la persona. */
+      streak: () => request(`/finance/streak?${periodQuery({})}`, streakResponseSchema),
       categories: () => request("/finance/categories", recordCategoriesResponseSchema),
       create: (input: CreateRecordInput) => request("/finance/records", recordResponseSchema, { method: "POST", body: input }),
       update: (id: string, input: UpdateRecordInput) =>
@@ -227,6 +230,8 @@ export function createApiClient(options: ApiClientOptions) {
       remove: (id: string) => requestVoid(`/finance/records/${id}`, { method: "DELETE" }),
     },
     goals: {
+      /** Todas las metas con su progreso. */
+      list: () => request("/wishlist/savings-goals", availableGoalsResponseSchema),
       /** Metas con su progreso que no están vinculadas a ningún deseo (p. ej. la de un deseo que se borró). */
       available: () => request("/wishlist/savings-goals/available", availableGoalsResponseSchema),
       create: (input: CreateSavingsGoalInput) =>

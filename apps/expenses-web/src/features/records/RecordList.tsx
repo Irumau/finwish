@@ -39,7 +39,7 @@ function RecordRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-ink">{name}</p>
-        <p className="whitespace-nowrap text-sm font-bold leading-tight tabular-nums text-ink min-[360px]:text-base">
+        <p className="whitespace-nowrap text-sm font-bold leading-tight tracking-tight tabular-nums text-ink min-[360px]:text-base min-[360px]:tracking-normal">
           <span className="sr-only">{isIncome ? "Ingreso de " : "Gasto de "}</span>
           {isIncome ? "+" : "−"} {formatMoney(record.amount, baseCurrency)}
         </p>

@@ -43,6 +43,8 @@ const timeZoneField = z
   .string()
   .max(64)
   .refine((zone) => {
+    // Solo nombres: Postgres lee un desfase como "+03:00" con el signo al revés
+    if (!/^[A-Za-z]/.test(zone)) return false;
     try {
       new Intl.DateTimeFormat("en", { timeZone: zone });
       return true;
@@ -102,6 +104,9 @@ export const summaryQuerySchema = z
     timeZone: timeZoneField,
   })
   .refine(isValidRange, invalidRange);
+
+/** GET /finance/streak */
+export const streakQuerySchema = z.object({ timeZone: timeZoneField });
 
 const isSoftLimitField = z.boolean();
 const rolloverUnusedField = z.boolean();
