@@ -6,7 +6,7 @@ import {
   wishlistContributions,
   financialRecords,
 } from "@finwish/database";
-import { and, desc, eq, inArray, isNull, sum } from "drizzle-orm";
+import { and, desc, eq, isNull, sum } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import {
   createContributionSchema,
@@ -89,7 +89,8 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
           and(
             eq(savingsGoals.userId, userId),
             isNull(wishlistItems.id),
-            inArray(savingsGoals.status, ["ACTIVE", "COMPLETED"]),
+            // COMPLETED = su deseo ya se compró: ese ahorro ya se usó y no se ofrece para otro
+            eq(savingsGoals.status, "ACTIVE"),
           ),
         )
         .groupBy(savingsGoals.id)

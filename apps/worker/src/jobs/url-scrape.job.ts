@@ -2,6 +2,7 @@ import type { Job } from "bullmq";
 import { desc, eq } from "drizzle-orm";
 import { db, products, productPriceHistory, type Product } from "@finwish/database";
 import type { UrlScrapeJobData } from "@finwish/shared-types";
+import { trySendPriceAlerts } from "../alerts/price-alerts";
 import { env } from "../config/env";
 import { FetchError } from "../lib/safe-fetch";
 import { enqueueRelatedProducts } from "../queues/related-products.queue";
@@ -65,7 +66,7 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
   }
 
   const now = new Date();
-  const { title, imageUrl, storeName, price, currency } = data;
+  const { title, imageUrl, storeName, price, currency, gtin, model } = data;
   const hasPrice = price !== undefined && currency !== undefined;
   const status = isComplete(data) ? "COMPLETED" : "NEEDS_MANUAL_INPUT";
 
@@ -76,6 +77,8 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
       ...(title !== undefined && { title }),
       ...(imageUrl !== undefined && { imageUrl }),
       ...(storeName !== undefined && { storeName }),
+      ...(gtin !== undefined && { gtin }),
+      ...(model !== undefined && { model }),
       ...(hasPrice && { currentPrice: price.toFixed(2), currency }),
       scrapeStatus: status,
       lastScrapedAt: now,
@@ -88,6 +91,7 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
     await db.insert(productPriceHistory).values({
       productId: product.id,
       price: price.toFixed(2),
+      currency,
     });
   }
 
@@ -150,11 +154,21 @@ async function processRecheck(job: Job<UrlScrapeJobData>, product: Product) {
 
   await db
     .update(products)
-    .set({ currentPrice: price.toFixed(2), currency, lastScrapedAt: now, updatedAt: now })
+    .set({
+      currentPrice: price.toFixed(2),
+      currency,
+      // Productos guardados antes de que se leyeran los códigos: se completan acá, sin pisar los que ya están
+      gtin: product.gtin ?? data.gtin ?? null,
+      model: product.model ?? data.model ?? null,
+      lastScrapedAt: now,
+      updatedAt: now,
+    })
     .where(eq(products.id, product.id));
   if (plan.insertPoint) {
-    await db.insert(productPriceHistory).values({ productId: product.id, price: price.toFixed(2) });
+    await db.insert(productPriceHistory).values({ productId: product.id, price: price.toFixed(2), currency });
   }
+  // Siempre, no solo si cambió: el usuario pudo cambiar el precio que quiere pagar
+  await trySendPriceAlerts(product.id);
 
   // El precio cambió de verdad: se piden ofertas nuevas (la política del caché decide si se busca).
   if (plan.significantChange) {

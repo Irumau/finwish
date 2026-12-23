@@ -9,6 +9,7 @@ import {
 } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
 import { Button, Field, Select, TextArea, TextInput } from "../../components/ui";
+import { useAuth } from "../../store/auth";
 import { useUpdateGoal } from "./goal-hooks";
 import { useUpdateItem } from "./hooks";
 
@@ -42,6 +43,7 @@ export function EditItemForm({
   onDone: () => void;
 }) {
   const { goal } = item;
+  const alerts = useAuth((s) => s.user?.priceAlertsEmail ?? false);
   const [priority, setPriority] = useState(item.priority);
   const [notes, setNotes] = useState(item.notes ?? "");
   const [desired, setDesired] = useState(item.desiredPrice ?? "");
@@ -131,7 +133,10 @@ export function EditItemForm({
         </Select>
       </Field>
       <Field label={`Precio que querés pagar, en ${baseCurrency} (opcional)`} htmlFor={`${id}-desired`}>
-        <TextInput id={`${id}-desired`} inputMode="decimal" value={desired} onChange={(e) => setDesired(e.target.value)} />
+        <TextInput id={`${id}-desired`} inputMode="decimal" value={desired} onChange={(e) => setDesired(e.target.value)} aria-describedby={`${id}-desired-hint`} />
+        <p id={`${id}-desired-hint`} className="text-xs text-muted">
+          {alerts ? "Te avisamos por correo cuando llegue a este precio." : "Los avisos por correo están apagados en tu perfil."}
+        </p>
       </Field>
       <Field label="Fecha en la que lo querés (opcional)" htmlFor={`${id}-date`}>
         <TextInput id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />

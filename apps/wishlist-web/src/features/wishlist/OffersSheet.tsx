@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isGoogleShoppingUrl, productIdentity, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
+import { isGoogleShoppingUrl, isImportStore, productIdentity, type OffersSummary, type RelatedOfferView, type WishlistItemView } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
 import { Button, Checkbox, LinkButton } from "../../components/ui";
 import { ProductImage } from "../../components/ProductImage";
@@ -44,6 +44,8 @@ export function OffersSheet({
   const store = item.product.storeName ?? hostnameOf(item.product.url);
   const title = item.manual?.title || item.product.title || "este producto";
   const actions: OfferActionsContext = { itemId: item.id, currentTitle: title, goalTarget: item.goal?.targetAmount ?? null, onReplaced: onClose };
+  const country = data?.country ?? "";
+  const hasImports = data ? [...data.exact, ...data.similar].some((o) => isImportStore(o.storeName, country)) : false;
 
   return (
     <Sheet title="Alternativas más baratas" subtitle={`Para: ${title}`} onClose={onClose}>
@@ -66,14 +68,20 @@ export function OffersSheet({
         <NoAlternatives summary={data?.summary ?? null} store={store} onRetry={() => void offers.searchAgain()} />
       ) : (
         <>
-          <OfferGroup heading="Mismo producto" offers={data.exact} baseCurrency={baseCurrency} actions={actions} />
+          <OfferGroup heading="Mismo producto" offers={data.exact} country={country} baseCurrency={baseCurrency} actions={actions} />
           <OfferGroup
             heading="Parecidos"
             note="Pueden diferir en modelo o características: revisá los detalles antes de comprar."
             offers={data.similar}
+            country={country}
             baseCurrency={baseCurrency}
             actions={actions}
           />
+          {hasImports ? (
+            <p className="text-xs text-muted">
+              «Importación»: la tienda lo trae del exterior. Puede sumar envío internacional e impuestos, y tardar más en llegar.
+            </p>
+          ) : null}
           <p className="text-xs text-muted">
             Precios de {data.country}
             {data.computedAt
@@ -148,12 +156,14 @@ function OfferGroup({
   heading,
   note,
   offers,
+  country,
   baseCurrency,
   actions,
 }: {
   heading: string;
   note?: string;
   offers: RelatedOfferView[];
+  country: string;
   baseCurrency: string;
   actions: OfferActionsContext;
 }) {
@@ -164,14 +174,24 @@ function OfferGroup({
       {note ? <p className="text-xs text-muted">{note}</p> : null}
       <ul className="flex flex-col gap-3">
         {offers.map((offer) => (
-          <OfferRow key={`${offer.storeName}-${offer.url}`} offer={offer} baseCurrency={baseCurrency} actions={actions} />
+          <OfferRow key={`${offer.storeName}-${offer.url}`} offer={offer} imported={isImportStore(offer.storeName, country)} baseCurrency={baseCurrency} actions={actions} />
         ))}
       </ul>
     </section>
   );
 }
 
-function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; baseCurrency: string; actions: OfferActionsContext }) {
+function OfferRow({
+  offer,
+  imported,
+  baseCurrency,
+  actions,
+}: {
+  offer: RelatedOfferView;
+  imported: boolean;
+  baseCurrency: string;
+  actions: OfferActionsContext;
+}) {
   const money = useDisplayMoney(baseCurrency);
   const href = safeHttpUrl(offer.url);
   const diff = diffLabel(offer.diffPct);
@@ -189,13 +209,18 @@ function OfferRow({ offer, baseCurrency, actions }: { offer: RelatedOfferView; b
           {inBase ? money.format(inBase) : formatMoney(offer.price, offer.currency)}
         </p>
         {inBase && !sameCurrency ? <p className="text-xs text-muted">En la tienda: {formatMoney(offer.price, offer.currency)}</p> : null}
+        <div className="flex flex-wrap gap-1.5">
         <span
-          className={`self-start rounded-chip border-pop border-outline px-2 py-0.5 text-xs font-bold ${
+          className={`rounded-chip border-pop border-outline px-2 py-0.5 text-xs font-bold ${
             diff.cheaper ? "bg-semaphore-green text-on-pink" : "bg-track text-ink"
           }`}
         >
           {diff.text}
         </span>
+        {imported ? (
+          <span className="rounded-chip border-pop border-dashed border-outline px-2 py-0.5 text-xs font-bold text-ink">Importación</span>
+        ) : null}
+        </div>
       </div>
       </div>
       {/* Los botones van debajo, a todo el ancho de la tarjeta: en la columna angosta de al lado de la foto no entraban */}

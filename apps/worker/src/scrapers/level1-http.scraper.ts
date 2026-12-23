@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import { FetchError, fetchHtml, type FetchHtmlOptions } from "../lib/safe-fetch";
 import { isChallengeUrl } from "./blocked-page";
+import { extractIdentifiers } from "./identifiers";
 
 /**
  * Nivel 1 del pipeline (TRD 2.2): descarga HTTP + Cheerio.
@@ -12,6 +13,10 @@ export type ScrapeData = {
   storeName?: string;
   price?: number;
   currency?: string;
+  /** Código de barras (EAN/UPC), si la página lo publica. */
+  gtin?: string;
+  /** Modelo del fabricante, si la página lo publica. */
+  model?: string;
   source: "json-ld" | "opengraph" | "site" | "none";
 };
 
@@ -218,7 +223,7 @@ export function parseProductHtml(html: string, pageUrl: string): ScrapeData {
   // para que no quede guardado en el producto global ni tape un dato mejor del nivel 2.
   if (price === undefined && title !== undefined && isJunkTitle(title, hostname)) title = undefined;
 
-  return { title, imageUrl, storeName, price, currency, source };
+  return { title, imageUrl, storeName, price, currency, ...extractIdentifiers($, product), source };
 }
 
 /** Títulos típicos de páginas de login, captcha o bloqueo (no de un producto). */

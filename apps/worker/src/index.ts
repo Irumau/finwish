@@ -9,6 +9,7 @@ import { processEmail } from "./jobs/email.job";
 import { processFxSync } from "./jobs/fx-sync.job";
 import { processPriceCheck } from "./jobs/price-check.job";
 import { processRelatedProducts } from "./jobs/related-products.job";
+import { emailQueue } from "./queues/email.queue";
 import { maintenanceQueue, registerSchedulers } from "./queues/maintenance.queue";
 import { closeLevel2 } from "./scrapers/level2-slots";
 import { processUrlScrape } from "./jobs/url-scrape.job";
@@ -90,7 +91,7 @@ if (env.SCRAPER_ALLOW_PRIVATE_HOSTS) {
 
 async function shutdown(signal: string) {
   console.log(`[worker] ${signal} recibido, cerrando...`);
-  await Promise.all([urlScrapeWorker.close(), relatedProductsWorker.close(), emailWorker.close(), maintenanceWorker.close(), maintenanceQueue.close()]); // termina los trabajos en curso antes de salir
+  await Promise.all([urlScrapeWorker.close(), relatedProductsWorker.close(), emailWorker.close(), maintenanceWorker.close(), maintenanceQueue.close(), emailQueue.close()]); // termina los trabajos en curso antes de salir
   await closeLevel2(); // cierra el Chromium si se llegó a abrir
   process.exit(0);
 }

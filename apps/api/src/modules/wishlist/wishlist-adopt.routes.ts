@@ -100,7 +100,7 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
           .returning();
         if (inserted) {
           // Primer punto del historial de precios; el re-chequeo diario agrega los siguientes
-          await db.insert(productPriceHistory).values({ productId: inserted.id, price: offer.price });
+          await db.insert(productPriceHistory).values({ productId: inserted.id, price: offer.price, currency: offer.currency });
         }
         product = inserted ?? (await db.select().from(products).where(eq(products.urlHash, urlHash)))[0];
       } else if (product.currentPrice === null) {
@@ -123,7 +123,7 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
           .where(and(eq(products.id, product.id), isNull(products.currentPrice)))
           .returning();
         if (healed) {
-          await db.insert(productPriceHistory).values({ productId: healed.id, price: offer.price });
+          await db.insert(productPriceHistory).values({ productId: healed.id, price: offer.price, currency: offer.currency });
           product = healed;
         }
       }

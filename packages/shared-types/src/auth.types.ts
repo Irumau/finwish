@@ -43,6 +43,7 @@ export const createUserSchema = z.object({
 export const updateUserSchema = createUserSchema
   .partial()
   .omit({ password: true, email: true })
+  .extend({ priceAlertsEmail: z.boolean().optional() }) // avisos de baja de precio por correo
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debes enviar al menos un campo para actualizar",
   }); // no se puede cambiar ni el email ni la contraseña con este endpoint. La idea es que este derivado a uno schema que solo permita cambiar la contraseña, y otro que permita cambiar el email.
@@ -88,6 +89,7 @@ export const userSchema = createUserSchema
     id: z.uuid(),
     emailVerified: z.boolean(),
     hasPassword: z.boolean(), // false en las cuentas que entran solo con Google (no se manda el hash, solo si existe)
+    priceAlertsEmail: z.boolean(), // recibe por correo las bajas de precio de sus deseos
     createdAt: z.iso.datetime().nullable(),
     updatedAt: z.iso.datetime().nullable(),
   })

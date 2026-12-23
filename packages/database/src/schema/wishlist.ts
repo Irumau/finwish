@@ -91,6 +91,33 @@ export const wishlistContributions = pgTable(
   ],
 );
 
+/**
+ * Avisos de precio ya enviados. Sirve para no repetir el mismo aviso todos los días (ver `decidePriceAlert`).
+ * `price` está en la moneda del producto; `desired_price` es el que el usuario quería pagar en ese momento, en la suya.
+ */
+export const priceAlerts = pgTable(
+  'price_alerts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    wishlistItemId: uuid('wishlist_item_id')
+      .notNull()
+      .references(() => wishlistItems.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 10 }).$type<'DROP' | 'TARGET'>().notNull(),
+    price: numeric('price', { precision: 12, scale: 2 }).notNull(),
+    currency: varchar('currency', { length: 3 }).notNull(),
+    desiredPrice: numeric('desired_price', { precision: 12, scale: 2 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_price_alerts_item_created').on(t.wishlistItemId, t.createdAt.desc()),
+    index('idx_price_alerts_user').on(t.userId),
+  ],
+);
+
+export type PriceAlert = typeof priceAlerts.$inferSelect;
 export type WishlistItem = typeof wishlistItems.$inferSelect;
 export type NewWishlistItem = typeof wishlistItems.$inferInsert;
 export type WishlistContribution = typeof wishlistContributions.$inferSelect;

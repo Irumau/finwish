@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { modelCode } from "./similarity";
 
 // Palabras que no ayudan a identificar un producto (relleno y marketing).
 const STOPWORDS = new Set([
@@ -19,11 +20,17 @@ export function tokenize(title: string): string[] {
     .filter((t) => t.length > 0 && !STOPWORDS.has(t) && (t.length >= 2 || /\d/.test(t)));
 }
 
-/** Texto que se le envía al proveedor: tokens únicos, en el orden original, máximo 8. */
-export function buildSearchQuery(title: string, maxTokens = 8): string {
+/**
+ * Texto que se le envía al proveedor: tokens únicos, en el orden original, máximo 8.
+ * Si la tienda publica el código de modelo y el título no lo trae, va adelante: es lo que mejor identifica al producto.
+ */
+export function buildSearchQuery(title: string, model?: string, maxTokens = 8): string {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const token of tokenize(title)) {
+  const code = modelCode(model);
+  const compactTitle = tokenize(title).join("");
+  const text = code && !compactTitle.includes(code) ? `${code} ${title}` : title;
+  for (const token of tokenize(text)) {
     if (seen.has(token)) continue;
     seen.add(token);
     out.push(token);

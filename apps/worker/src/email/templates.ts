@@ -1,4 +1,4 @@
-import type { EmailJobData } from "@finwish/shared-types";
+import { priceDropPercent, type EmailJobData } from "@finwish/shared-types";
 
 /**
  * Correos con la identidad "Pop Noche": franja violeta con el logo, tarjeta con borde de tinta y
@@ -122,6 +122,59 @@ function textVersion(parts: { title: string; lines: string[]; code?: string; not
     .trim();
 }
 
+function money(amount: string, currency: string): string {
+  const value = Number(amount);
+  const digits = Number.isInteger(value) ? 0 : 2;
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
+
+function renderPriceAlert(
+  data: Extract<EmailJobData, { type: "price-alert" }>,
+  name: string,
+  options: RenderOptions,
+): RenderedEmail {
+  const shortTitle = data.title.length > 70 ? `${data.title.slice(0, 69).trimEnd()}…` : data.title;
+  const price = money(data.price, data.currency);
+  const percent = priceDropPercent(data.savedPrice === null ? null : Number(data.savedPrice), Number(data.price));
+  const where = data.storeName ? ` en ${data.storeName}` : "";
+
+  const isTarget = data.kind === "TARGET" && data.desiredPrice !== null;
+  const title = isTarget ? "Llegó al precio que querías" : "Bajó de precio";
+  const lead = isTarget
+    ? `${shortTitle} está a ${price}${where}. Querías pagar hasta ${money(data.desiredPrice!, data.userCurrency)}.`
+    : `${shortTitle} está a ${price}${where}.`;
+  const compare =
+    percent !== null && data.savedPrice !== null
+      ? `Es un ${percent} % menos que cuando lo guardaste (${money(data.savedPrice, data.currency)}).`
+      : null;
+  const footnote =
+    "Los precios cambian sin aviso y pueden no incluir envío ni impuestos: confirmalo en la tienda. Podés apagar estos avisos desde tu Perfil en FinWish.";
+
+  return {
+    subject: isTarget ? `Llegó a tu precio: ${shortTitle}` : `Bajó${percent !== null ? ` ${percent} %` : ""}: ${shortTitle}`,
+    html: layout(
+      {
+        preheader: compare ? `Ahora ${price}. ${compare}` : `Ahora ${price}.`,
+        title,
+        paragraphs: [`Hola ${name}, tenemos novedades de tu lista.`, `<strong>${escapeHtml(lead)}</strong>`, ...(compare ? [escapeHtml(compare)] : [])],
+        button: { label: "Ver mi lista", href: options.webUrl },
+        footnote,
+      },
+      options,
+    ),
+    text: textVersion({
+      title,
+      lines: [`Hola ${data.firstName}, tenemos novedades de tu lista.`, lead, ...(compare ? [compare] : []), `Miralo en ${options.webUrl}`],
+      footnote,
+    }),
+  };
+}
+
 /** Arma asunto, HTML y texto plano del correo. Es una función pura: no envía nada. */
 export function renderEmail(data: EmailJobData, options: RenderOptions): RenderedEmail {
   const name = escapeHtml(data.firstName.trim() || "hola");
@@ -182,6 +235,8 @@ export function renderEmail(data: EmailJobData, options: RenderOptions): Rendere
       }),
     };
   }
+
+  if (data.type === "price-alert") return renderPriceAlert(data, name, options);
 
   const footnote =
     "Si fuiste vos, no tenés que hacer nada. Si no reconocés este cambio, recuperá tu cuenta desde “Olvidé mi contraseña” ahora mismo.";

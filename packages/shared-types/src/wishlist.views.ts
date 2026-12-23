@@ -67,6 +67,8 @@ export const wishlistItemViewSchema = z.object({
   manual: manualDataViewSchema.nullable(),
   /** Precio efectivo convertido a la moneda base del usuario. */
   priceInBaseCurrency: money.nullable(),
+  /** Precio de la tienda cuando se guardó el deseo, en la moneda del producto. null con precio manual o sin historial. */
+  savedPrice: money.nullable(),
   trafficLight: z.enum(TRAFFIC_LIGHTS).nullable(),
 });
 
@@ -136,6 +138,16 @@ export const addContributionResponseSchema = z.object({
 });
 
 export type ContributionView = z.infer<typeof contributionViewSchema>;
+
+/** GET /wishlist/items/:id/price-history. Todo en la moneda de la tienda; los puntos van del más viejo al más nuevo. */
+export const priceHistoryResponseSchema = z.object({
+  currency: z.string().nullable(),
+  /** Precio cuando se guardó el deseo; null si el producto no tiene historial. */
+  savedPrice: money.nullable(),
+  savedAt: z.string().nullable(),
+  points: z.array(z.object({ price: money, recordedAt: z.string() })),
+});
+export type PriceHistoryResponse = z.infer<typeof priceHistoryResponseSchema>;
 
 export const OFFER_MATCHES = ["exact", "similar"] as const;
 

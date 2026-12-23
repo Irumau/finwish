@@ -9,6 +9,7 @@ import {
   createSavingsGoalResponseSchema,
   listContributionsResponseSchema,
   offersResponseSchema,
+  priceHistoryResponseSchema,
   savingsGoalResponseSchema,
   listWishlistItemsResponseSchema,
   loginResponseSchema,
@@ -212,6 +213,8 @@ export function createApiClient(options: ApiClientOptions) {
       remove: (id: string) => requestVoid(`/wishlist/items/${id}`, { method: "DELETE" }),
       /** Ofertas de otras tiendas para el producto, en el país del usuario. */
       offers: (id: string) => request(`/wishlist/items/${id}/offers`, offersResponseSchema),
+      /** Precios del producto en el último año, en la moneda de la tienda. */
+      priceHistory: (id: string) => request(`/wishlist/items/${id}/price-history`, priceHistoryResponseSchema),
       /** Se queda con una oferta de la hoja de alternativas: la agrega o reemplaza el deseo actual (conserva la meta). */
       adoptOffer: (id: string, input: AdoptOfferInput) =>
         request(`/wishlist/items/${id}/offers/adopt`, adoptOfferResponseSchema, { method: "POST", body: input }),

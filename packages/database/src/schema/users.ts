@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, timestamp, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, timestamp, boolean, index } from 'drizzle-orm/pg-core';
 
 /**
  * Tabla `users`: una fila por cuenta. Es la raíz del aislamiento multi-tenant:
@@ -21,6 +21,8 @@ export const users = pgTable(
     countryCode: varchar('country_code', { length: 2 }).notNull().default('US'),
     // null = el correo todavía no se verificó con el código. Sin verificar no se puede iniciar sesión.
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    // Avisos de baja de precio por correo. Se apagan desde el perfil.
+    priceAlertsEmail: boolean('price_alerts_email').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
   },

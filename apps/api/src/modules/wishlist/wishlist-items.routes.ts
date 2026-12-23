@@ -10,11 +10,13 @@ import {
 } from "@finwish/shared-types";
 import { normalizeUrl, hashUrl } from "../../lib/url";
 import { isUniqueViolation } from "../../lib/db-errors";
-import { findItemView, findOwnGoalId, getUserCurrency, itemsQuery } from "./wishlist.queries";
+import { findItemView, findOwnGoal, getUserCurrency, itemsQuery } from "./wishlist.queries";
 import { toWishlistItemView } from "./wishlist.mapper";
 import { enqueueUrlScrape } from "../../queues/url-scrape.queue";
 import { enqueueRelatedProducts } from "../../queues/related-products.queue";
 import { getRatesSafe } from "../currency/currency.service";
+
+const GOAL_NOT_ACTIVE = { message: "Esa meta ya se completó con una compra: no se puede usar en otro deseo" };
 
 export default async function wishlistItemsRoutes(app: FastifyInstance) {
   // ---------- POST: agregar un ítem (solo con el enlace) ----------
@@ -50,11 +52,13 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
 
       // 3. Si viene meta: del usuario y no vinculada a otro ítem
       if (savingsGoalId) {
-        if (!(await findOwnGoalId(savingsGoalId, userId))) {
+        const goal = await findOwnGoal(savingsGoalId, userId);
+        if (!goal) {
           return reply
             .code(404)
             .send({ message: "Meta de ahorro no encontrada" });
         }
+        if (goal.status !== "ACTIVE") return reply.code(409).send(GOAL_NOT_ACTIVE);
         const [linked] = await db
           .select({ id: wishlistItems.id })
           .from(wishlistItems)
@@ -270,10 +274,15 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
 
       // 2. Si vincula una meta (no null): del usuario y libre
       if (rest.savingsGoalId) {
-        if (!(await findOwnGoalId(rest.savingsGoalId, userId))) {
+        const goal = await findOwnGoal(rest.savingsGoalId, userId);
+        if (!goal) {
           return reply
             .code(404)
             .send({ message: "Meta de ahorro no encontrada" });
+        }
+        // Lo ahorrado en una meta completada ya se usó en una compra: no financia otro deseo
+        if (goal.status !== "ACTIVE" && rest.savingsGoalId !== existing.savingsGoalId) {
+          return reply.code(409).send(GOAL_NOT_ACTIVE);
         }
         const [linked] = await db
           .select({ id: wishlistItems.id })
@@ -305,26 +314,6 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
           .where(
             and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)),
           );
-
-        // Una meta COMPLETED que se vincula a un deseo que sigue pendiente vuelve a ACTIVE (se puede seguir aportando).
-        if (rest.savingsGoalId && rest.status !== "PURCHASED") {
-          const [target] = await db
-            .select({ status: wishlistItems.status })
-            .from(wishlistItems)
-            .where(and(eq(wishlistItems.id, itemId), eq(wishlistItems.userId, userId)));
-          if (target?.status === "SAVING") {
-            await db
-              .update(savingsGoals)
-              .set({ status: "ACTIVE", updatedAt: new Date() })
-              .where(
-                and(
-                  eq(savingsGoals.id, rest.savingsGoalId),
-                  eq(savingsGoals.userId, userId),
-                  eq(savingsGoals.status, "COMPLETED"),
-                ),
-              );
-          }
-        }
 
         // Comprado -> su meta pasa a COMPLETED; si se deshace (vuelve a SAVING) y la meta seguía COMPLETED, vuelve a ACTIVE.
         // Una meta ARCHIVED no se toca. (Si en el mismo pedido se desvincula la meta, no hay nada que sincronizar.)

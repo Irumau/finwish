@@ -1,4 +1,4 @@
-import { db, users, products, savingsGoals, wishlistContributions, wishlistItems } from "@finwish/database";
+import { db, savedPriceSql, users, products, savingsGoals, wishlistContributions, wishlistItems } from "@finwish/database";
 import { and, eq, sum } from "drizzle-orm";
 import { toWishlistItemView } from "./wishlist.mapper";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
@@ -13,6 +13,7 @@ export function itemsQuery() {
       product: products,
       goal: savingsGoals,
       saved: sum(wishlistContributions.amount),
+      savedPrice: savedPriceSql(),
     })
     .from(wishlistItems)
     .innerJoin(products, eq(products.id, wishlistItems.productId))
@@ -43,11 +44,11 @@ export async function getUserCurrency(userId: string) {
   return user?.currencyCode ?? null;
 }
 
-/** La meta debe ser del usuario. Devuelve su id o null. */
-export async function findOwnGoalId(goalId: string, userId: string) {
+/** Meta del usuario (id y estado) o null si no existe o es de otro. */
+export async function findOwnGoal(goalId: string, userId: string) {
   const [goal] = await db
-    .select({ id: savingsGoals.id })
+    .select({ id: savingsGoals.id, status: savingsGoals.status })
     .from(savingsGoals)
     .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, userId)));
-  return goal?.id ?? null;
+  return goal ?? null;
 }

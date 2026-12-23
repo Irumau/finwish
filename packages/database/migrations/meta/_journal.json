@@ -57,6 +57,20 @@
       "when": 1797706772544,
       "tag": "0007_demonic_doctor_faustus",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798047688766,
+      "tag": "0008_wild_grim_reaper",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798049517551,
+      "tag": "0009_wonderful_george_stacy",
+      "breakpoints": true
     }
   ]
 }

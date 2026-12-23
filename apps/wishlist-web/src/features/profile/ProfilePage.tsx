@@ -11,6 +11,7 @@ import { useAuth } from "../../store/auth";
 import { EmailForm } from "./EmailForm";
 import { NameForm } from "./NameForm";
 import { PasswordForm } from "./PasswordForm";
+import { PriceAlertsToggle } from "./PriceAlertsToggle";
 import { RegionForm } from "./RegionForm";
 
 type SheetName = "name" | "region" | "email" | "password";
@@ -97,6 +98,8 @@ export function ProfilePage() {
             cerrá sesión y elegí «¿Olvidaste tu contraseña?» en la pantalla de acceso.
           </p>
         )}
+
+        <PriceAlertsToggle />
 
         <Button
           variant="plain"

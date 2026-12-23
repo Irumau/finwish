@@ -20,6 +20,9 @@ export const products = pgTable(
     storeName: varchar('store_name', { length: 100 }),
     title: varchar('title', { length: 500 }),
     imageUrl: text('image_url'),
+    // Código de barras y modelo del fabricante, si la tienda los publica: sirven para encontrar el MISMO producto en otras.
+    gtin: varchar('gtin', { length: 14 }),
+    model: varchar('model', { length: 60 }),
     // Puede ser null si el primer scraping falló.
     currentPrice: numeric('current_price', { precision: 12, scale: 2 }),
     currency: varchar('currency', { length: 3 }).default('USD'),
@@ -40,7 +43,7 @@ export const products = pgTable(
 
 /**
  * Historial de precios: un punto por producto y día (lo escribe el worker).
- * Alimenta el gráfico de la tarjeta destacada de la wishlist.
+ * Alimenta el gráfico de historial y las alertas de baja de precio.
  */
 export const productPriceHistory = pgTable(
   'product_price_history',
@@ -50,6 +53,8 @@ export const productPriceHistory = pgTable(
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
     price: numeric('price', { precision: 12, scale: 2 }).notNull(),
+    // null en los puntos anteriores al 23-dic-2026: se asume la moneda actual del producto.
+    currency: varchar('currency', { length: 3 }),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow(),
   },
   (t) => [index('idx_price_history_product_date').on(t.productId, t.recordedAt.desc())],

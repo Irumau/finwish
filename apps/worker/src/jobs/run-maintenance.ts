@@ -2,6 +2,7 @@
 // Uso (raíz del monorepo):
 //   pnpm --filter @finwish/worker maintenance:run fx-sync
 //   pnpm --filter @finwish/worker maintenance:run price-check
+//   pnpm --filter @finwish/worker maintenance:run price-alerts   (avisos con los precios ya guardados)
 import "../config/env"; // primero: carga el .env
 import { pool } from "@finwish/database";
 import { redis } from "../config/redis-client";
@@ -13,8 +14,11 @@ try {
   } else if (task === "price-check") {
     console.log("resultado:", await (await import("./price-check.job")).processPriceCheck());
     await (await import("../queues/url-scrape.queue")).urlScrapeQueue.close();
+  } else if (task === "price-alerts") {
+    console.log("resultado:", await (await import("../alerts/price-alerts")).sendAllPriceAlerts());
+    await (await import("../queues/email.queue")).emailQueue.close();
   } else {
-    console.error("Uso: pnpm --filter @finwish/worker maintenance:run <fx-sync | price-check>");
+    console.error("Uso: pnpm --filter @finwish/worker maintenance:run <fx-sync | price-check | price-alerts>");
     process.exitCode = 1;
   }
 } catch (error) {

@@ -22,7 +22,8 @@ export type ProviderSlot = {
 
 export type SearchContext = {
   title: string; // título del producto original (de él sale la consulta)
-  gtin?: string;
+  model?: string; // código de modelo del fabricante, si la tienda lo publica
+  gtin?: string; // si viene, se busca por el código y no por el título
   country: string;
   mainPrice: number | null;
   mainCurrency: string | null;
@@ -89,7 +90,7 @@ export class OfferSearchService {
 
   private async searchOne(ctx: SearchContext, slot: ProviderSlot): Promise<ProviderResult> {
     const { provider, policy, budget } = slot;
-    const query = buildSearchQuery(ctx.title);
+    const query = buildSearchQuery(ctx.title, ctx.model);
     const gtin = isValidGtin(ctx.gtin) ? ctx.gtin : undefined;
     const key = buildCacheKey({ provider: provider.id, country: ctx.country, query, gtin });
 

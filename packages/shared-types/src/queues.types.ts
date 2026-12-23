@@ -1,3 +1,5 @@
+import type { PriceAlertKind } from "./price-alerts";
+
 // Nombres de colas y forma de los trabajos. Los comparten la API (productor)
 // y el worker (consumidor), así que viven aquí. BullMQ no admite ":" en los nombres.
 export const QUEUE_NAMES = {
@@ -26,4 +28,19 @@ export const offersSummaryKey = (productId: string, country: string) => `offers:
 export type EmailJobData =
   | { type: "verify-email"; to: string; firstName: string; code: string; expiresInMinutes: number }
   | { type: "reset-password"; to: string; firstName: string; code: string; expiresInMinutes: number }
-  | { type: "password-changed"; to: string; firstName: string };
+  | { type: "password-changed"; to: string; firstName: string }
+  | {
+      type: "price-alert";
+      to: string;
+      firstName: string;
+      kind: PriceAlertKind;
+      title: string;
+      storeName: string | null;
+      /** Precio de hoy y precio de cuando se guardó el deseo, en la moneda de la tienda. */
+      price: string;
+      savedPrice: string | null;
+      currency: string;
+      /** El precio que el usuario quiere pagar, en su moneda. */
+      desiredPrice: string | null;
+      userCurrency: string;
+    };

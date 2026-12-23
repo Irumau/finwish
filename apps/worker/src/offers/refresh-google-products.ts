@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { trySendPriceAlerts } from "../alerts/price-alerts";
 import { desc, eq } from "drizzle-orm";
 import { db, productPriceHistory, products } from "@finwish/database";
 import { isGoogleShoppingUrl, productIdentity } from "@finwish/shared-types";
@@ -49,9 +50,10 @@ export async function refreshGoogleProducts(offers: SeenOffer[]): Promise<number
         .orderBy(desc(productPriceHistory.recordedAt))
         .limit(1);
       if (!last || Number(last.price) !== offer.price) {
-        await db.insert(productPriceHistory).values({ productId: product.id, price: offer.price.toFixed(2) });
+        await db.insert(productPriceHistory).values({ productId: product.id, price: offer.price.toFixed(2), currency: offer.currency });
       }
     }
+    await trySendPriceAlerts(product.id);
     refreshed++;
   }
   return refreshed;

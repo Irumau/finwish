@@ -1,6 +1,6 @@
 /**
  * ¿Esta oferta es el MISMO producto que el original, uno PARECIDO, o algo distinto?
- * Se compara el título (no hay otro dato fiable; con GTIN sería mejor y queda para más adelante).
+ * Se compara el título y, si la tienda lo publica, el modelo del fabricante.
  *
  *  - "exact":   mismo código de modelo, o casi todas las palabras y especificaciones coinciden.
  *  - "similar": misma línea/marca, sin conflictos de especificaciones (alternativa razonable).
@@ -62,6 +62,25 @@ export function extractModelCodes(title: string): string[] {
 const codesMatch = (a: string, b: string) =>
   a === b || (Math.min(a.length, b.length) >= 6 && (a.startsWith(b) || b.startsWith(a)));
 
+/**
+ * El modelo que publica la tienda, si es un código de verdad ("GS25F14"). Los de varias palabras se descartan:
+ * "iPhone 15" también aparece en "iPhone 15 Pro Max", que es otro producto.
+ */
+export function modelCode(model: string | undefined): string | null {
+  return model && !/\s/.test(model.trim()) ? (extractModelCodes(model)[0] ?? null) : null;
+}
+
+const mentionsCode = (code: string, offer: string) =>
+  extractModelCodes(offer).some((o) => codesMatch(code, o)) ||
+  (code.length >= 6 && normalize(offer).replace(/[^a-z0-9]/g, "").includes(code));
+
+/** La oferta nombra un código de modelo y no es ninguno de los del original. */
+export function namesOtherModel(original: string, offer: string, model?: string): boolean {
+  const own = modelCode(model);
+  const codes = [...extractModelCodes(original), ...(own ? [own] : [])];
+  return codes.length > 0 && extractModelCodes(offer).length > 0 && !codes.some((c) => mentionsCode(c, offer));
+}
+
 const significantTokens = (title: string) =>
   normalize(title)
     .split(/[^a-z0-9]+/)
@@ -70,7 +89,13 @@ const significantTokens = (title: string) =>
 /** Hay conflicto si ambos lados declaran el dato y no comparten ningún valor. */
 const conflicts = (a: Set<unknown>, b: Set<unknown>) => a.size > 0 && b.size > 0 && ![...a].some((v) => b.has(v));
 
-export function classifyMatch(original: string, offer: string): MatchLevel | null {
+export function classifyMatch(original: string, offer: string, model?: string): MatchLevel | null {
+  const level = classifyByTitle(original, offer, modelCode(model));
+  // El código que publica la tienda puede ser interno: contradecirlo no descarta la oferta, pero ya no es "el mismo producto"
+  return level === "exact" && namesOtherModel(original, offer, model) ? "similar" : level;
+}
+
+function classifyByTitle(original: string, offer: string, ownModel: string | null): MatchLevel | null {
   const a = extractSpecs(original);
   const b = extractSpecs(offer);
   if (conflicts(a.sizes, b.sizes) || conflicts(a.refresh, b.refresh) || conflicts(a.resolution, b.resolution) || conflicts(a.storage, b.storage)) {
@@ -79,10 +104,7 @@ export function classifyMatch(original: string, offer: string): MatchLevel | nul
 
   const origCodes = extractModelCodes(original);
   const offerCodes = extractModelCodes(offer);
-  const offerCompact = normalize(offer).replace(/[^a-z0-9]/g, "");
-  const modelMatch = origCodes.some(
-    (c) => offerCodes.some((o) => codesMatch(c, o)) || (c.length >= 6 && offerCompact.includes(c)),
-  );
+  const modelMatch = [...origCodes, ...(ownModel ? [ownModel] : [])].some((c) => mentionsCode(c, offer));
   if (modelMatch) return "exact";
   const modelConflict = origCodes.length > 0 && offerCodes.length > 0;
 

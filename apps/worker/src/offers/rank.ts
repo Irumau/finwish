@@ -48,7 +48,7 @@ export type DropReason = "misma-tienda" | "sin-tasa" | "precio" | "otro-producto
  */
 export function rankOffers(
   offers: OfferWithProvider[],
-  main: { price: number; currency: string; url?: string; title?: string },
+  main: { price: number; currency: string; url?: string; title?: string; model?: string },
   convert: ConvertFn,
   maxVariance = 0.4,
   stats?: RankStats,
@@ -81,7 +81,7 @@ export function rankOffers(
     }
 
     // Sin título del original no se puede comparar: se deja pasar como "similar".
-    const match = main.title ? classifyMatch(main.title, offer.title) : "similar";
+    const match = main.title ? classifyMatch(main.title, offer.title, main.model) : "similar";
     if (!match) {
       if (stats) stats.otherProduct++;
       onDrop?.(offer, "otro-producto", diffPct);

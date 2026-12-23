@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { isGoogleShoppingUrl, type WishlistItemView } from "@finwish/shared-types";
+import { isGoogleShoppingUrl, priceDropPercent, type WishlistItemView } from "@finwish/shared-types";
 import { ApiError } from "@finwish/api-client";
 import { Button, LinkButton } from "../../components/ui";
-import { CheckIcon, CoinsIcon, ExternalIcon, PencilIcon, RefreshIcon, TagIcon, TrashIcon } from "../../components/icons";
+import { ArrowDownIcon, ChartIcon, CheckIcon, CoinsIcon, ExternalIcon, PencilIcon, RefreshIcon, TagIcon, TrashIcon } from "../../components/icons";
 import { MenuList, MenuRow } from "../../components/MenuList";
 import { RemoveOption } from "../../components/RemoveOption";
 import { ProductImage } from "../../components/ProductImage";
@@ -14,12 +14,13 @@ import { EditItemForm } from "./EditItemForm";
 import { ContributionForm, ContributionList, GoalSheetBody } from "./GoalSection";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { OffersSheet } from "./OffersSheet";
+import { PriceHistory } from "./PriceHistory";
 import { useClearManualData, useRemoveItem, useRetryScrape, useUpdateItem } from "./hooks";
 import { useRemoveGoal } from "./goal-hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
 /** Qué hoja está abierta. Todo lo que no cabe en la tarjeta se hace en una hoja, para que todas las tarjetas midan lo mismo. */
-type SheetName = "offers" | "purchase" | "options" | "remove" | "goal-create" | "contribute" | "history" | "edit" | "manual";
+type SheetName = "offers" | "purchase" | "options" | "remove" | "goal-create" | "contribute" | "history" | "price-history" | "edit" | "manual";
 
 /**
  * Tarjeta de un deseo. Todas tienen el mismo tamaño y la misma estructura:
@@ -63,6 +64,14 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
       : product.currency && product.currency !== baseCurrency && product.currentPrice
       ? `En la tienda: ${formatMoney(product.currentPrice, product.currency)}`
       : null;
+
+  // Baja desde que se guardó, medida en la moneda de la tienda (el tipo de cambio no cuenta como oferta)
+  const drop = purchased
+    ? null
+    : priceDropPercent(
+        item.savedPrice === null ? null : Number(item.savedPrice),
+        product.currentPrice === null ? null : Number(product.currentPrice),
+      );
 
   // ---- Botones: una acción principal (arriba) y una fila de dos (abajo) ----
   const canOffers = !purchased && product.scrapeStatus === "COMPLETED" && item.priceInBaseCurrency !== null;
@@ -150,6 +159,14 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
             {purchased ? null : (
               <MenuRow icon={<PencilIcon />} label="Editar deseo" hint="Prioridad, precio, fecha y notas" onClick={() => setSheet("edit")} />
             )}
+            {item.priceSource === "SCRAPED" ? (
+              <MenuRow
+                icon={<ChartIcon />}
+                label="Historial de precio"
+                hint={drop !== null ? `Bajó ${drop} % desde que lo guardaste` : "Cómo cambió y cuándo te avisamos"}
+                onClick={() => setSheet("price-history")}
+              />
+            ) : null}
             {goal ? (
               <MenuRow icon={<CoinsIcon />} label="Ver aportes" hint="Lo que ahorraste para este deseo" onClick={() => setSheet("history")} />
             ) : null}
@@ -208,7 +225,13 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
           ) : null}
           <RemoveOption
             title="El deseo"
-            hint="Se quita de tu lista. Su meta de ahorro y sus aportes se conservan: la podés usar en otro deseo."
+            hint={
+              purchased
+                ? "Se quita de tus comprados. No se puede deshacer."
+                : goal
+                  ? "Se quita de tu lista. Su meta de ahorro y sus aportes se conservan: la podés usar en otro deseo."
+                  : "Se quita de tu lista. No se puede deshacer."
+            }
             action="Quitar de la wishlist"
             confirmLabel="Sí, quitar"
             pending={remove.isPending}
@@ -232,6 +255,10 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
       title: "Aportes de tu meta",
       body: goal ? <ContributionList goalId={goal.id} baseCurrency={baseCurrency} /> : null,
     },
+    "price-history": {
+      title: "Historial de precio",
+      body: <PriceHistory item={item} baseCurrency={baseCurrency} onEditTarget={() => setSheet("edit")} />,
+    },
     edit: { title: "Editar deseo", body: <EditItemForm item={item} baseCurrency={baseCurrency} onDone={close} /> },
     manual: { title: "Precio del producto", body: <ManualPriceForm item={item} baseCurrency={baseCurrency} onDone={close} /> },
   };
@@ -249,9 +276,18 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
           <div className="min-h-[2.6rem]">
             {item.priceInBaseCurrency ? (
               <>
-                <p className="break-words font-display text-base font-extrabold leading-tight text-ink md:text-[19px]">
-                  {money.format(item.priceInBaseCurrency)}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="min-w-0 break-words font-display text-base font-extrabold leading-tight text-ink md:text-[19px]">
+                    {money.format(item.priceInBaseCurrency)}
+                  </p>
+                  {drop !== null ? (
+                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-chip border-pop border-outline bg-semaphore-green px-1.5 text-xs font-bold text-on-pink">
+                      <ArrowDownIcon size={12} />
+                      <span className="sr-only">Bajó </span>
+                      {drop} %<span className="sr-only"> desde que lo guardaste</span>
+                    </span>
+                  ) : null}
+                </div>
                 {priceNote ? <p className="line-clamp-1 text-xs text-muted">{priceNote}</p> : null}
               </>
             ) : pending ? (

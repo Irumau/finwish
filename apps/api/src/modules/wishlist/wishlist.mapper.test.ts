@@ -4,7 +4,7 @@ import type { Product, SavingsGoal, WishlistItem } from "@finwish/database";
 import { resolvePrice, toWishlistItemView } from "./wishlist.mapper";
 
 const product = (over: Partial<Product> = {}): Product => ({
-  id: "p1", url: "https://tienda.com/x", urlHash: "h".repeat(64), storeName: null, title: null, imageUrl: null,
+  id: "p1", url: "https://tienda.com/x", urlHash: "h".repeat(64), storeName: null, title: null, imageUrl: null, gtin: null, model: null,
   currentPrice: null, currency: null, scrapeStatus: "NEEDS_MANUAL_INPUT", lastScrapedAt: null, createdAt: null, updatedAt: null,
   ...over,
 });
@@ -36,7 +36,7 @@ describe("resolvePrice", () => {
 describe("toWishlistItemView con datos manuales", () => {
   it("el semáforo se calcula con el precio manual (ahorrado 80 de 100 -> amarillo)", () => {
     const view = toWishlistItemView(
-      { item: item({ savingsGoalId: "g1", manualPrice: "100.00", manualCurrency: "USD", manualTitle: "Mi producto" }), product: product(), goal, saved: "80.00" },
+      { item: item({ savingsGoalId: "g1", manualPrice: "100.00", manualCurrency: "USD", manualTitle: "Mi producto" }), product: product(), goal, saved: "80.00", savedPrice: null },
       "USD",
       null,
     );
@@ -48,11 +48,11 @@ describe("toWishlistItemView con datos manuales", () => {
   });
   it("convierte el precio manual a la moneda del usuario con las tasas", () => {
     const rates = { base: "USD", rates: { USD: 1, ARS: 1000 } } as never;
-    const view = toWishlistItemView({ item: item({ manualPrice: "50000.00", manualCurrency: "ARS" }), product: product(), goal: null, saved: null }, "USD", rates);
+    const view = toWishlistItemView({ item: item({ manualPrice: "50000.00", manualCurrency: "ARS" }), product: product(), goal: null, saved: null, savedPrice: null }, "USD", rates);
     assert.equal(view.priceInBaseCurrency, "50.00");
   });
   it("sin datos manuales ni del scraper: needsManualInput true, sin precio ni semáforo", () => {
-    const view = toWishlistItemView({ item: item({ savingsGoalId: "g1" }), product: product(), goal, saved: "10.00" }, "USD", null);
+    const view = toWishlistItemView({ item: item({ savingsGoalId: "g1" }), product: product(), goal, saved: "10.00", savedPrice: null }, "USD", null);
     assert.equal(view.needsManualInput, true);
     assert.equal(view.priceInBaseCurrency, null);
     assert.equal(view.trafficLight, null);
@@ -60,7 +60,7 @@ describe("toWishlistItemView con datos manuales", () => {
   });
   it("producto con datos reales: needsManualInput false y los manuales no se usan", () => {
     const view = toWishlistItemView(
-      { item: item({ manualPrice: "1.00", manualCurrency: "USD" }), product: product({ currentPrice: "40.00", currency: "USD", scrapeStatus: "COMPLETED" }), goal: null, saved: null },
+      { item: item({ manualPrice: "1.00", manualCurrency: "USD" }), product: product({ currentPrice: "40.00", currency: "USD", scrapeStatus: "COMPLETED" }), goal: null, saved: null, savedPrice: null },
       "USD",
       null,
     );
@@ -69,7 +69,7 @@ describe("toWishlistItemView con datos manuales", () => {
     assert.equal(view.priceInBaseCurrency, "40.00");
   });
   it("no filtra userId ni las columnas manual* sueltas", () => {
-    const view = toWishlistItemView({ item: item({ manualPrice: "5.00", manualCurrency: "USD", manualTitle: "x" }), product: product(), goal: null, saved: null }, "USD", null);
+    const view = toWishlistItemView({ item: item({ manualPrice: "5.00", manualCurrency: "USD", manualTitle: "x" }), product: product(), goal: null, saved: null, savedPrice: null }, "USD", null);
     for (const key of ["userId", "manualTitle", "manualPrice", "manualCurrency"]) assert.equal(key in view, false, key);
     assert.equal("urlHash" in view.product, false);
   });

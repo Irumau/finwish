@@ -88,6 +88,15 @@ export function useRetryScrape() {
   });
 }
 
+/** Precios del producto en el último año. Cambia una vez por día, así que se reutiliza unos minutos. */
+export function usePriceHistory(itemId: string) {
+  return useQuery({
+    queryKey: ["wishlist", "price-history", itemId],
+    queryFn: () => api.wishlist.priceHistory(itemId),
+    staleTime: 5 * 60_000,
+  });
+}
+
 export const MAX_OFFER_POLLS = 10;
 
 /**

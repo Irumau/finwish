@@ -61,7 +61,14 @@ export async function processRelatedProducts(job: Job<RelatedProductsJobData>) {
   if (countries.length === 0) return skip(job.data.productId, "sin usuarios en países habilitados");
 
   const outcomes = await computeRelatedOffers({
-    product: { title: product.title, url: product.url, price, currency: product.currency },
+    product: {
+      title: product.title,
+      url: product.url,
+      price,
+      currency: product.currency,
+      ...(product.gtin && { gtin: product.gtin }),
+      ...(product.model && { model: product.model }),
+    },
     countries,
     slots,
     service,

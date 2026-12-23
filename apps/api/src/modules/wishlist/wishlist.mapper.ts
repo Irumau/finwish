@@ -80,6 +80,7 @@ type WishlistItemRow = {
   product: Product;
   goal: SavingsGoal | null; // leftJoin: puede no haber meta vinculada
   saved: string | null; // sum() de los aportes de la meta
+  savedPrice: string | null; // precio de la tienda cuando se guardó el deseo
 };
 
 /**
@@ -126,6 +127,7 @@ export function toWishlistItemView(
         : null,
     priceInBaseCurrency:
       priceInBaseCents !== null ? fromCents(priceInBaseCents) : null,
+    savedPrice: effective.source === "SCRAPED" ? row.savedPrice : null,
     trafficLight,
   };
 }
