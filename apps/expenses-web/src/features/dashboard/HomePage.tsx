@@ -4,11 +4,12 @@ import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
 import { Button, LoadError, PageHeader, PlusIcon, SparkIcon } from "@finwish/ui";
 import { currentMonth } from "../records/dates";
-import { useMonthSummary, useStreak, useTodayRecords } from "../records/hooks";
+import { useMonthSummary, useStreak, useTodayRecords, useTodaySummary } from "../records/hooks";
 import { RecordEditor } from "../records/RecordEditor";
 import { RecordList } from "../records/RecordList";
 import { AvailableRing } from "./AvailableRing";
 import { AvoidedSheet } from "./AvoidedSheet";
+import { DailyLimit } from "./DailyLimit";
 import { NearestGoalCard } from "./GoalCard";
 import { useActiveGoals } from "./hooks";
 import { StreakBadge, StreakWeek } from "./StreakWeek";
@@ -20,11 +21,12 @@ const todayText = () => {
 
 const mainAction = "min-h-[56px] px-2 font-display text-[15px] font-extrabold leading-tight min-[360px]:text-base";
 
-/** Inicio de la app de gastos: cuánto queda este mes, la racha, la meta más cercana y lo de hoy. */
+/** Inicio de la app de gastos: cuánto queda este mes y para hoy, la racha, la meta más cercana y lo de hoy. */
 export function HomePage() {
   const user = useAuth((s) => s.user);
   const records = useTodayRecords();
   const summary = useMonthSummary(currentMonth());
+  const daySummary = useTodaySummary();
   const streak = useStreak();
   const goals = useActiveGoals();
   const [open, setOpen] = useState<"expense" | "income" | "avoided" | null>(null);
@@ -48,6 +50,8 @@ export function HomePage() {
       </PageHeader>
 
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5">
+        {summary.data && daySummary.data ? <DailyLimit month={summary.data} day={daySummary.data} /> : null}
+
         <div className="grid grid-cols-2 gap-3">
           <Button className={mainAction} onClick={() => setOpen("expense")}>
             <PlusIcon strokeWidth={3} />

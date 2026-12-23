@@ -57,6 +57,27 @@ const preset: Partial<Config> = {
       spacing: {
         nav: '84px',
       },
+      keyframes: {
+        // Lupa que recorre el producto mientras se buscan ofertas.
+        scan: {
+          '0%, 100%': { transform: 'translate(-22px, -14px)' },
+          '25%': { transform: 'translate(20px, -18px)' },
+          '50%': { transform: 'translate(24px, 16px)' },
+          '75%': { transform: 'translate(-18px, 18px)' },
+        },
+        // Brillo que cruza la lupa y espera antes de volver a pasar.
+        glint: { '0%': { transform: 'translateX(-130%) skewX(-20deg)' }, '55%, 100%': { transform: 'translateX(330%) skewX(-20deg)' } },
+        // Letras que suben en ola.
+        wave: { '0%, 40%, 100%': { transform: 'translateY(0)' }, '20%': { transform: 'translateY(-6px)' } },
+        // Texto que entra al cambiar.
+        swap: { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'none' } },
+      },
+      animation: {
+        scan: 'scan 3.6s ease-in-out infinite',
+        glint: 'glint 1.8s ease-in-out infinite',
+        wave: 'wave 1.8s ease-in-out infinite',
+        swap: 'swap 250ms ease-out',
+      },
       minHeight: {
         touch: '44px',
       },

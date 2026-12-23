@@ -3,6 +3,7 @@ import { isGoogleShoppingUrl, isImportStore, productIdentity, type OffersSummary
 import { errorMessage } from "@finwish/api-client";
 import { Button, Checkbox, Chip, ErrorText, formatMoney, hostnameOf, LinkButton, LoadError, Sheet } from "@finwish/ui";
 import { ProductImage } from "../../components/ProductImage";
+import { OfferPlaceholders, SearchingOffers } from "./SearchingOffers";
 import { useAdoptOffer, useOffers, useWishlistItems } from "./hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
@@ -51,10 +52,16 @@ export function OffersSheet({
         <p className="-mt-2 text-sm font-semibold">Tu deseo hoy: {money.format(item.priceInBaseCurrency)}</p>
       ) : null}
 
-      {offers.isPending || searching ? (
-        <p role="status" className="rounded-button border-pop border-dashed border-outline bg-track p-3 text-sm font-semibold">
-          Buscando ofertas en otras tiendas… puede tardar unos segundos.
-        </p>
+      {offers.isPending ? (
+        // Todavía no se sabe si hay que buscar o si el resultado ya está guardado
+        <>
+          <p role="status" className="sr-only">
+            Cargando ofertas…
+          </p>
+          <OfferPlaceholders />
+        </>
+      ) : searching ? (
+        <SearchingOffers imageUrl={item.product.imageUrl} />
       ) : offers.isError ? (
         <LoadError onRetry={() => void offers.refetch()}>No pudimos cargar las alternativas.</LoadError>
       ) : !data || total === 0 ? (

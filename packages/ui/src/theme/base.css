@@ -50,5 +50,7 @@ html {
   * {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    /* Sin esto, una animación infinita de 0,01 ms parpadea */
+    animation-iteration-count: 1 !important;
   }
 }

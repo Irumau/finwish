@@ -30,6 +30,12 @@ export function useMonthSummary(month: string) {
   return useQuery({ queryKey: [...financeKey, "summary", month], queryFn: () => api.finance.summary(monthRange(month)) });
 }
 
+/** Totales de hoy. */
+export function useTodaySummary() {
+  const day = today();
+  return useQuery({ queryKey: [...financeKey, "summary", "day", day], queryFn: () => api.finance.summary({ from: day, to: day }) });
+}
+
 /** Días seguidos anotando. La clave lleva el día para que a medianoche se vuelva a pedir. */
 export function useStreak() {
   return useQuery({ queryKey: [...financeKey, "streak", today()], queryFn: () => api.finance.streak() });

@@ -10,4 +10,5 @@ export * from './wishlist.views';
 export * from './price-alerts';
 export * from './stores';
 export * from './amount';
+export * from './daily-allowance';
 export * from './finance.views';

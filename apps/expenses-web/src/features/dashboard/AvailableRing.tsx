@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { FinanceSummary } from "@finwish/shared-types";
 import { formatMoney } from "@finwish/ui";
-import { daysLeftInMonth } from "../records/dates";
 
 const RADIUS = 76;
 const STROKE = 14;
@@ -48,8 +47,6 @@ export function AvailableRing({ summary, onAddIncome }: { summary: FinanceSummar
   const absolute = Math.abs(available);
   const shown = absolute >= 1_000_000 ? String(Math.floor(absolute)) : absolute.toFixed(2);
   const amount = !summary ? "…" : `${available < 0 ? "− " : ""}${formatMoney(shown, summary.currency)}`;
-  // Sin centavos: es una guía, no una cuenta
-  const daily = summary && available > 0 ? formatMoney(String(Math.floor(available / daysLeftInMonth())), summary.currency) : null;
 
   return (
     <div className="flex flex-col items-center gap-2.5">
@@ -64,7 +61,7 @@ export function AvailableRing({ summary, onAddIncome }: { summary: FinanceSummar
           <p className={`whitespace-nowrap font-display font-extrabold leading-tight tabular-nums tracking-tight ${amountSize(amount)}`}>
             {amount}
           </p>
-          {daily ? <p className="text-xs font-bold text-band-text">≈ {daily} al día</p> : null}
+          <p className="text-xs font-semibold text-band-text">este mes</p>
         </div>
       </div>
 
