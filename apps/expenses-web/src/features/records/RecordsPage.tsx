@@ -14,8 +14,7 @@ export function RecordsPage() {
   const user = useAuth((s) => s.user);
   const [month, setMonth] = useState(currentMonth);
   const [filter, setFilter] = useState<Filter>("all");
-  /** undefined = hoja cerrada; null = movimiento nuevo. */
-  const [editing, setEditing] = useState<RecordView | null | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
   const records = useMonthRecords(month, filter === "all" ? undefined : filter);
   const summary = useMonthSummary(month);
   if (!user) return null;
@@ -46,7 +45,7 @@ export function RecordsPage() {
           <Total label="Ingresos" value={summary.data ? formatMoney(summary.data.income, currency) : null} />
         </dl>
 
-        <Button className="min-h-[52px] w-full font-display text-base font-extrabold" onClick={() => setEditing(null)}>
+        <Button className="min-h-[52px] w-full font-display text-base font-extrabold" onClick={() => setAdding(true)}>
           <PlusIcon strokeWidth={3} />
           Registrar
         </Button>
@@ -78,7 +77,7 @@ export function RecordsPage() {
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">
-              <RecordList records={items} baseCurrency={currency} onOpen={setEditing} partial={records.hasNextPage} />
+              <RecordList records={items} baseCurrency={currency} partial={records.hasNextPage} />
               {records.hasNextPage ? (
                 <Button variant="plain" className="w-full" disabled={records.isFetchingNextPage} onClick={() => void records.fetchNextPage()}>
                   {records.isFetchingNextPage ? "Cargando…" : "Ver más"}
@@ -89,12 +88,12 @@ export function RecordsPage() {
         </div>
       </main>
 
-      {editing !== undefined ? (
+      {adding ? (
         <RecordEditor
-          record={editing}
+          record={null}
           baseCurrency={currency}
           initialDay={month === currentMonth() ? today() : monthRange(month).to}
-          onClose={() => setEditing(undefined)}
+          onClose={() => setAdding(false)}
         />
       ) : null}
     </AppShell>
@@ -117,9 +116,13 @@ function MonthButton({ label, disabled = false, onClick, children }: { label: st
 
 function Total({ label, value }: { label: string; value: string | null }) {
   return (
-    <div className="min-w-0 px-4">
+    <div className="min-w-0 px-3 min-[360px]:px-4">
       <dt className="text-xs font-semibold text-muted">{label}</dt>
-      <dd className="break-words font-display text-lg font-extrabold leading-tight tabular-nums text-ink">{value ?? "…"}</dd>
+      <dd
+        className={`break-words font-display font-extrabold leading-tight tabular-nums text-ink min-[380px]:text-lg ${(value?.length ?? 0) > 13 ? "text-[15px]" : "text-lg"}`}
+      >
+        {value ?? "…"}
+      </dd>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function RecordForm({
   const [currency, setCurrency] = useState(record?.originalCurrency ?? baseCurrency);
   /** null = lo que corresponda a la categoría, hasta que la persona lo decida. */
   const [fixedChoice, setFixedChoice] = useState<boolean | null>(record ? record.bucketType === "FIXED" : null);
-  const [open, setOpen] = useState(record !== null || initialDay !== today());
+  const [open, setOpen] = useState(!record && initialDay !== today());
   const [errors, setErrors] = useState<{ amount?: string | undefined; category?: string | undefined }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const save = useSaveRecord();
@@ -56,6 +56,11 @@ export function RecordForm({
   const fixed = isExpense && (fixedChoice ?? USUALLY_FIXED.has(category));
   // Los ahorros (aportes a metas) conservan su tipo: acá solo se decide entre fijo y variable
   const isSaving = record?.bucketType === "SAVING";
+
+  // Editar otra cosa (la nota, la fecha) conserva la tasa con la que se anotó
+  const converts =
+    currency !== baseCurrency &&
+    (!record || currency !== record.originalCurrency || parseAmount(amount) !== Number(record.originalAmount));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -125,7 +130,8 @@ export function RecordForm({
             <TextInput
               id="record-amount"
               // <dialog> le da el foco al abrirse a lo que lleve este atributo; `autoFocus` de React no lo escribe
-              ref={(el) => el?.setAttribute("autofocus", "")}
+              // Al editar no: en el celular el teclado taparía la hoja
+              ref={record ? undefined : (el) => el?.setAttribute("autofocus", "")}
               inputMode="decimal"
               autoComplete="off"
               placeholder="0"
@@ -156,7 +162,7 @@ export function RecordForm({
           </Field>
         </div>
         {errors.amount ? <ErrorText id="record-amount-error">{errors.amount}</ErrorText> : null}
-        {currency !== baseCurrency ? (
+        {converts ? (
           <p className="text-sm text-muted">Lo pasamos a {baseCurrency} con la tasa de hoy y guardamos los dos montos.</p>
         ) : null}
       </div>

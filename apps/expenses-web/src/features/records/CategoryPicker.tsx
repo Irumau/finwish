@@ -10,7 +10,7 @@ const chip =
 
 /**
  * Categorías para elegir de un toque: primero las que la persona más usa y después las de siempre. Las demás quedan
- * detrás de "Más", junto con la opción de escribir una propia.
+ * detrás de "Más", junto con la opción de escribir una propia. Al editar arranca plegado: solo la elegida y "Cambiar".
  */
 export function CategoryPicker({
   type,
@@ -25,11 +25,12 @@ export function CategoryPicker({
 }) {
   const used = useUsedCategories();
   const [expanded, setExpanded] = useState(false);
+  const [folded, setFolded] = useState(value !== "");
   const [writing, setWriting] = useState(false);
 
   const mine = (used.data?.categories ?? []).filter((c) => c.type === type).map((c) => c.category);
   const all = [...new Set([...mine, ...PRESETS[type]])];
-  const visible = expanded ? all : all.slice(0, VISIBLE);
+  const visible = folded ? [value] : expanded ? all : all.slice(0, VISIBLE);
   // La elegida siempre se ve, aunque no esté entre las primeras (por ejemplo, al editar)
   const options = value && !writing && !visible.includes(value) ? [...visible, value] : visible;
 
@@ -57,7 +58,11 @@ export function CategoryPicker({
             </label>
           );
         })}
-        {expanded ? (
+        {folded ? (
+          <button type="button" className={`${chip} border-dashed border-outline text-brand-link`} onClick={() => setFolded(false)}>
+            Cambiar
+          </button>
+        ) : expanded ? (
           writing ? null : (
             <button
               type="button"

@@ -3,6 +3,7 @@ export * from './components/AuthShell';
 export * from './components/Button';
 export * from './components/Chip';
 export * from './components/CodeInput';
+export * from './components/ConfirmDialog';
 export * from './components/FormActions';
 export * from './components/Logo';
 export * from './components/MenuList';

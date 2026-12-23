@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { RecordView } from "@finwish/shared-types";
 import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
 import { Button, LoadError, PageHeader, PlusIcon } from "@finwish/ui";
@@ -17,14 +16,14 @@ const todayText = () => {
 export function HomePage() {
   const user = useAuth((s) => s.user);
   const records = useTodayRecords();
-  const [editing, setEditing] = useState<RecordView | null | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
   if (!user) return null;
 
   return (
     <AppShell>
       <PageHeader title={`¡Hola, ${user.firstName}!`} subtitle={todayText()} />
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5">
-        <Button className="min-h-[56px] w-full font-display text-base font-extrabold" onClick={() => setEditing(null)}>
+        <Button className="min-h-[56px] w-full font-display text-base font-extrabold" onClick={() => setAdding(true)}>
           <PlusIcon strokeWidth={3} />
           Registrar
         </Button>
@@ -45,13 +44,13 @@ export function HomePage() {
           ) : records.data.items.length === 0 ? (
             <p className="text-sm text-muted">Todavía no anotaste nada hoy.</p>
           ) : (
-            <RecordList hideDays records={records.data.items} baseCurrency={user.currencyCode} onOpen={setEditing} />
+            <RecordList hideDays records={records.data.items} baseCurrency={user.currencyCode} />
           )}
         </section>
       </main>
 
-      {editing !== undefined ? (
-        <RecordEditor record={editing} baseCurrency={user.currencyCode} onClose={() => setEditing(undefined)} />
+      {adding ? (
+        <RecordEditor record={null} baseCurrency={user.currencyCode} onClose={() => setAdding(false)} />
       ) : null}
     </AppShell>
   );
