@@ -20,7 +20,14 @@ import {
   type ChangeEmailInput,
   type ChangePasswordInput,
   type ConfirmEmailChangeInput,
+  financeSummaryResponseSchema,
+  listRecordsResponseSchema,
+  recordCategoriesResponseSchema,
+  recordResponseSchema,
   type CreateContributionInput,
+  type CreateRecordInput,
+  type RecordView,
+  type UpdateRecordInput,
   type CreatePasswordInput,
   type GoogleLoginInput,
   type CreateSavingsGoalInput,
@@ -49,6 +56,13 @@ const refreshResponseSchema = z.object({ accessToken: z.string() });
 const meResponseSchema = z.object({ user: userSchema });
 const updateUserResponseSchema = z.object({ message: z.string(), user: userSchema });
 const messageResponseSchema = z.object({ message: z.string() });
+
+/** Arma la consulta de un período con la zona horaria del dispositivo. */
+function periodQuery(query: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
+  return params.toString();
+}
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -199,6 +213,18 @@ export function createApiClient(options: ApiClientOptions) {
       /** Confirma el cambio con ese código. Cierra las demás sesiones; esta sigue abierta. */
       confirmEmailChange: (input: ConfirmEmailChangeInput) =>
         request("/users/me/email/confirm", updateUserResponseSchema, { method: "POST", body: input }),
+    },
+    finance: {
+      /** Movimientos de un período, del más nuevo al más viejo. Los días se cortan en la hora local de la persona. */
+      records: (query: { from: string; to: string; type?: RecordView["type"]; limit?: number; offset?: number }) =>
+        request(`/finance/records?${periodQuery(query)}`, listRecordsResponseSchema),
+      summary: (query: { from: string; to: string }) =>
+        request(`/finance/summary?${periodQuery(query)}`, financeSummaryResponseSchema),
+      categories: () => request("/finance/categories", recordCategoriesResponseSchema),
+      create: (input: CreateRecordInput) => request("/finance/records", recordResponseSchema, { method: "POST", body: input }),
+      update: (id: string, input: UpdateRecordInput) =>
+        request(`/finance/records/${id}`, recordResponseSchema, { method: "PATCH", body: input }),
+      remove: (id: string) => requestVoid(`/finance/records/${id}`, { method: "DELETE" }),
     },
     goals: {
       /** Metas con su progreso que no están vinculadas a ningún deseo (p. ej. la de un deseo que se borró). */

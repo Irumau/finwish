@@ -38,6 +38,20 @@ const transactionDate = z.iso.datetime({ offset: true });
 const fromField = z.iso.date().optional();
 const toField = z.iso.date().optional();
 
+/** Zona horaria IANA de la persona ("America/Argentina/Buenos_Aires"): define dónde empieza y termina cada día. */
+const timeZoneField = z
+  .string()
+  .max(64)
+  .refine((zone) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: zone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Zona horaria no válida")
+  .default("UTC");
+
 const isValidRange = (d: { from?: string; to?: string }) =>
   !d.from || !d.to || d.from <= d.to;
 
@@ -73,6 +87,7 @@ export const listRecordsQuerySchema = z
   .object({
     from: fromField,
     to: toField,
+    timeZone: timeZoneField,
     type: typeField.optional(),
     category: category.optional(),
     limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -84,6 +99,7 @@ export const summaryQuerySchema = z
   .object({
     from: fromField,
     to: toField,
+    timeZone: timeZoneField,
   })
   .refine(isValidRange, invalidRange);
 

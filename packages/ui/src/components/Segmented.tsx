@@ -13,17 +13,20 @@ export function SegmentedChoice<T extends string>({
   onChange,
   options,
   legend,
+  hideLegend = false,
   name,
 }: {
   value: T;
   onChange: (next: T) => void;
   options: ReadonlyArray<{ value: T; label: string }>;
   legend: string;
+  /** Cuando las opciones se explican solas ("Gasto / Ingreso"), el título queda solo para lectores de pantalla. */
+  hideLegend?: boolean;
   name: string;
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1.5 font-semibold text-ink">{legend}</legend>
+      <legend className={hideLegend ? "sr-only" : "mb-1.5 font-semibold text-ink"}>{legend}</legend>
       {/* `auto` y no `1fr`: cada opción arranca del ancho de su texto, así la más larga entra a 320 px */}
       <div style={{ gridTemplateColumns: `repeat(${options.length}, auto)` }} className={SEGMENT_TRACK}>
         {options.map((option) => (

@@ -1,0 +1,46 @@
+// Días y meses en la hora local de la persona. Un día es "2026-12-23" y un mes, "2026-12".
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const today = () => dayOf(new Date());
+export const currentMonth = () => today().slice(0, 7);
+
+function parts(month: string): [year: number, index: number] {
+  const [year = 1970, number = 1] = month.split("-").map(Number);
+  return [year, number - 1];
+}
+
+export function shiftMonth(month: string, by: number): string {
+  const [year, index] = parts(month);
+  return dayOf(new Date(year, index + by, 1)).slice(0, 7);
+}
+
+export function monthRange(month: string): { from: string; to: string } {
+  const [year, index] = parts(month);
+  return { from: `${month}-01`, to: dayOf(new Date(year, index + 1, 0)) };
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "Diciembre 2026". */
+export function monthLabel(month: string): string {
+  const [year, index] = parts(month);
+  return `${capitalize(new Date(year, index, 1).toLocaleDateString("es-AR", { month: "long" }))} ${year}`;
+}
+
+/** "Hoy", "Ayer" o "Lunes 21": el mes ya está arriba de la lista. */
+export function dayLabel(day: string): string {
+  if (day === today()) return "Hoy";
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day === dayOf(yesterday)) return "Ayer";
+  const text = new Date(`${day}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric" });
+  return capitalize(text.replace(",", ""));
+}
+
+/**
+ * Momento que se guarda para un movimiento de ese día. Si es hoy, ahora mismo (así queda arriba en la lista);
+ * si es otro día, el mediodía, para que ningún cambio de zona horaria lo corra de fecha.
+ */
+export const momentFor = (day: string) => (day === today() ? new Date() : new Date(`${day}T12:00:00`)).toISOString();

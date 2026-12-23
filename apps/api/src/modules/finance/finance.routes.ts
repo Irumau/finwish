@@ -16,7 +16,7 @@ import {
   updateRecordSchema,
   summaryQuerySchema,
 } from "@finwish/shared-types";
-import { and, count, desc, eq, gte, isNull, lt, lte, sum } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, lt, ne, sum } from "drizzle-orm";
 import { currentMonthRange, dayRange } from "../../lib/dates";
 import { fromCents, toCents } from "../../lib/money";
 import { convertToBase } from "../currency/currency.service";
@@ -138,26 +138,15 @@ export default async function financeRoutes(app: FastifyInstance) {
         return reply.code(400).send({ details: result.error.issues });
       }
 
-      const { limit, offset, category, from, to, type } = result.data;
+      const { limit, offset, category, from, to, timeZone, type } = result.data;
       const userId = request.user.sub;
-
-      // 2. `to` inclusivo: se filtra por "menor que el día siguiente"
-      let toExclusive: Date | undefined;
-      if (to) {
-        toExclusive = new Date(`${to}T00:00:00Z`);
-        toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
-      }
 
       const where = and(
         eq(financialRecords.userId, userId), // siempre
         type ? eq(financialRecords.type, type) : undefined,
         category ? eq(financialRecords.category, category) : undefined,
-        from
-          ? gte(financialRecords.transactionDate, dayRange(from).start)
-          : undefined,
-        to
-          ? lt(financialRecords.transactionDate, dayRange(to).endExclusive)
-          : undefined, // usar zona horaria de usuario
+        from ? gte(financialRecords.transactionDate, dayRange(from, timeZone).start) : undefined,
+        to ? lt(financialRecords.transactionDate, dayRange(to, timeZone).endExclusive) : undefined,
       );
 
       const [items, [totalRow]] = await Promise.all([
@@ -330,6 +319,18 @@ export default async function financeRoutes(app: FastifyInstance) {
     },
   );
 
+  // Categorías ya usadas, para ofrecer primero las de siempre al anotar.
+  app.get("/finance/categories", { preHandler: authenticate }, async (request, reply) => {
+    const categories = await db
+      .select({ type: financialRecords.type, category: financialRecords.category })
+      .from(financialRecords)
+      .where(and(eq(financialRecords.userId, request.user.sub), ne(financialRecords.bucketType, "SAVING")))
+      .groupBy(financialRecords.type, financialRecords.category)
+      .orderBy(desc(count()), financialRecords.category)
+      .limit(40);
+    return reply.send({ categories });
+  });
+
   app.get(
     "/finance/summary",
     { preHandler: authenticate },
@@ -340,7 +341,8 @@ export default async function financeRoutes(app: FastifyInstance) {
         return reply.code(400).send({ details: result.error.issues });
       }
 
-      const { from: defaultFrom, to: defaultTo } = currentMonthRange();
+      const { timeZone } = result.data;
+      const { from: defaultFrom, to: defaultTo } = currentMonthRange(new Date(), timeZone);
       const from = result.data.from ?? defaultFrom;
       const to = result.data.to ?? defaultTo;
 
@@ -370,8 +372,8 @@ export default async function financeRoutes(app: FastifyInstance) {
         .where(
           and(
             eq(financialRecords.userId, userId),
-            gte(financialRecords.transactionDate, dayRange(from).start),
-            lt(financialRecords.transactionDate, dayRange(to).endExclusive),
+            gte(financialRecords.transactionDate, dayRange(from, timeZone).start),
+            lt(financialRecords.transactionDate, dayRange(to, timeZone).endExclusive),
           ),
         )
         .groupBy(financialRecords.type, financialRecords.bucketType);
@@ -387,10 +389,10 @@ export default async function financeRoutes(app: FastifyInstance) {
           and(
             eq(wishlistContributions.userId, userId),
             isNull(wishlistContributions.financialRecordId),
-            gte(wishlistContributions.contributionDate, dayRange(from).start),
+            gte(wishlistContributions.contributionDate, dayRange(from, timeZone).start),
             lt(
               wishlistContributions.contributionDate,
-              dayRange(to).endExclusive,
+              dayRange(to, timeZone).endExclusive,
             ),
           ),
         );
