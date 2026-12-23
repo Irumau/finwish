@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { RecordView } from "@finwish/shared-types";
 import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
-import { Button, ChevronLeftIcon, ChevronRightIcon, EmptyState, formatMoney, LoadError, PageHeader, PlusIcon, SegmentedTabs } from "@finwish/ui";
+import { Button, ChevronLeftIcon, ChevronRightIcon, EmptyState, formatMoney, LoadError, PageHeader, PlusIcon, RefreshIcon, SegmentedTabs } from "@finwish/ui";
 import { currentMonth, monthLabel, monthRange, shiftMonth, today } from "./dates";
 import { useMonthRecords, useMonthSummary } from "./hooks";
 import { RecordEditor } from "./RecordEditor";
@@ -49,6 +50,15 @@ export function RecordsPage() {
           <PlusIcon strokeWidth={3} />
           Registrar
         </Button>
+
+        <Link
+          to="/registros/repetidos"
+          className="hover-soft -my-1 flex min-h-touch items-center gap-2 rounded-chip text-sm font-bold text-brand-link"
+        >
+          <RefreshIcon />
+          <span className="flex-1">Los que se repiten</span>
+          <ChevronRightIcon size={18} />
+        </Link>
 
         <SegmentedTabs<Filter>
           label="Qué movimientos ver"

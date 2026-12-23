@@ -1,4 +1,4 @@
-import type { RecordView } from "@finwish/shared-types";
+import type { Frequency, RecordView } from "@finwish/shared-types";
 import { Sheet } from "@finwish/ui";
 import { RecordForm } from "./RecordForm";
 
@@ -8,17 +8,19 @@ export function RecordEditor({
   baseCurrency,
   initialDay,
   initialType,
+  initialRepeat,
   onClose,
 }: {
   record: RecordView | null;
   baseCurrency: string;
   initialDay?: string;
   initialType?: RecordView["type"];
+  initialRepeat?: Frequency;
   onClose: () => void;
 }) {
   return (
     <Sheet title={record ? "Editar registro" : "Registrar"} onClose={onClose}>
-      <RecordForm record={record} baseCurrency={baseCurrency} initialDay={initialDay} initialType={initialType} onDone={onClose} />
+      <RecordForm record={record} baseCurrency={baseCurrency} initialDay={initialDay} initialType={initialType} initialRepeat={initialRepeat} onDone={onClose} />
     </Sheet>
   );
 }

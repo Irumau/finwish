@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { currentMonthRange, dayRange } from "./dates";
+import { currentMonthRange, dayRange } from "@finwish/shared-types";
 
 const iso = (range: { start: Date; endExclusive: Date }) => [range.start.toISOString(), range.endExclusive.toISOString()];
 const BA = "America/Argentina/Buenos_Aires";

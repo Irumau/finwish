@@ -30,6 +30,13 @@ export async function registerSchedulers() {
     { ...repeat, pattern: env.FX_SYNC_CRON },
     { name: "fx-sync", opts: { attempts: 3, backoff: { type: "exponential", delay: 60_000 } } },
   );
+  await maintenanceQueue.upsertJobScheduler(
+    "recurring-records",
+    { ...repeat, pattern: env.RECURRING_CRON },
+    { name: "recurring-records", opts: { attempts: 2, backoff: { type: "exponential", delay: 60_000 } } },
+  );
+  // Al arrancar, ponerse al día con lo que venció mientras el worker estaba apagado
+  await maintenanceQueue.add("recurring-records", {}, { attempts: 2, backoff: { type: "exponential", delay: 60_000 } });
 
   // Primer arranque (o Redis vacío): no esperar hasta 6 horas para tener tasas.
   if (!(await redis.exists("fx:usd:last"))) {

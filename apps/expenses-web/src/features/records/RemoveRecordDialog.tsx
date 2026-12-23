@@ -20,7 +20,7 @@ export function RemoveRecordDialog({ record, baseCurrency, onClose }: { record: 
       <p className="break-words text-base font-bold text-ink">
         {record.description || categoryLabel(record.category)}, {formatMoney(record.amount, baseCurrency)}
       </p>
-      <p className="mt-1">Deja de contar en tus totales y no se puede deshacer.</p>
+      <p className="mt-1">Deja de contar en tus totales y no se puede deshacer.{record.recurringId ? " Se va a seguir repitiendo: eso se corta en Se repiten." : ""}</p>
     </ConfirmDialog>
   );
 }

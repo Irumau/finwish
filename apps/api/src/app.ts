@@ -19,6 +19,7 @@ import authRoutes from "./modules/auth/auth.routes";
 import emailAuthRoutes from "./modules/auth/email-auth.routes";
 import googleAuthRoutes from "./modules/auth/google-auth.routes";
 import financeRoutes from "./modules/finance/finance.routes";
+import recurringRoutes from "./modules/finance/recurring.routes";
 import budgetRoutes from "./modules/finance/budget.routes";
 import savingGoalsRoutes from "./modules/wishlist/savings-goals.routes";
 import wishlistItemsRoutes from "./modules/wishlist/wishlist-items.routes";
@@ -99,6 +100,7 @@ export function buildApp() {
   app.register(emailAuthRoutes, { prefix });
   app.register(googleAuthRoutes, { prefix });
   app.register(financeRoutes, {prefix});
+  app.register(recurringRoutes, { prefix });
   app.register(budgetRoutes, {prefix});
   app.register(savingGoalsRoutes, {prefix});
   app.register(wishlistItemsRoutes, { prefix });

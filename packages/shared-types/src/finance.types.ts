@@ -7,7 +7,7 @@ export const BUCKET_TYPES = ["FIXED", "VARIABLE", "SAVING"] as const;
 
 
 
-const typeField = z
+export const typeField = z
   .string()
   .trim()
   .toUpperCase()
@@ -20,7 +20,7 @@ const typeField = z
 
 
 
-const bucketTypeField = z
+export const bucketTypeField = z
   .string()
   .trim()
   .toUpperCase()
@@ -30,16 +30,16 @@ const bucketTypeField = z
     }),
   );
 
-const category = z.string().trim().min(1).max(50).toLowerCase();
+export const category = z.string().trim().min(1).max(50).toLowerCase();
 
-const description = z.string().trim().max(500);
+export const description = z.string().trim().max(500);
 
 const transactionDate = z.iso.datetime({ offset: true });
 const fromField = z.iso.date().optional();
 const toField = z.iso.date().optional();
 
 /** Zona horaria IANA de la persona ("America/Argentina/Buenos_Aires"): define dónde empieza y termina cada día. */
-const timeZoneField = z
+export const timeZoneField = z
   .string()
   .max(64)
   .refine((zone) => {

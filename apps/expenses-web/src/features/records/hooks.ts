@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CreateRecordInput, RecordView, UpdateRecordInput } from "@finwish/shared-types";
+import type { CreateRecordInput, CreateRecurringInput, RecordView, UpdateRecordInput, UpdateRecurringInput } from "@finwish/shared-types";
 import { api } from "@finwish/account";
 import { monthRange, today } from "./dates";
 
@@ -62,4 +62,30 @@ export function useSaveRecord() {
 export function useRemoveRecord() {
   const refresh = useRefreshFinance();
   return useMutation({ mutationFn: (id: string) => api.finance.remove(id), onSuccess: refresh });
+}
+
+/** Movimientos que se repiten, por próxima fecha. */
+export function useRecurring() {
+  return useQuery({ queryKey: [...financeKey, "recurring"], queryFn: () => api.finance.recurring() });
+}
+
+export function useCreateRecurring() {
+  const refresh = useRefreshFinance();
+  return useMutation({
+    mutationFn: (input: Omit<CreateRecurringInput, "timeZone">) => api.finance.createRecurring(input),
+    onSuccess: refresh,
+  });
+}
+
+export function useUpdateRecurring() {
+  const refresh = useRefreshFinance();
+  return useMutation({
+    mutationFn: (vars: { id: string; input: UpdateRecurringInput }) => api.finance.updateRecurring(vars.id, vars.input),
+    onSuccess: refresh,
+  });
+}
+
+export function useRemoveRecurring() {
+  const refresh = useRefreshFinance();
+  return useMutation({ mutationFn: (id: string) => api.finance.removeRecurring(id), onSuccess: refresh });
 }

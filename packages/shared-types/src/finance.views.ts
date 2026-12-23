@@ -15,6 +15,8 @@ export const recordViewSchema = z.object({
   category: z.string(),
   description: z.string().nullable(),
   transactionDate: z.string(),
+  /** El movimiento que se repite del que viene, si viene de uno. */
+  recurringId: z.uuid().nullable(),
 });
 
 export const listRecordsResponseSchema = z.object({
@@ -40,6 +42,8 @@ export const financeSummaryResponseSchema = z.object({
   expenses: z.object({ fixed: money, variable: money }),
   saving: z.object({ fromRecords: money, fromContributions: money, total: money }),
   available: money,
+  /** Gastos que se van a anotar solos desde hoy hasta el fin del período. `available` todavía no los descuenta. */
+  upcomingExpenses: money,
 });
 
 /** Racha: días seguidos en los que la persona anotó algo (un movimiento, un aporte o un gasto evitado). */

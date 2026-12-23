@@ -11,6 +11,9 @@ import { authenticate } from "../auth/authenticate";
 
 import {
   createRecordSchema,
+  currentMonthRange,
+  dayRange,
+  todayIn,
   listRecordsQuerySchema,
   idParamSchema,
   updateRecordSchema,
@@ -18,11 +21,11 @@ import {
   summaryQuerySchema,
 } from "@finwish/shared-types";
 import { and, count, desc, eq, gte, isNull, lt, ne, sql, sum } from "drizzle-orm";
-import { currentMonthRange, dayRange, todayIn } from "../../lib/dates";
 import { currentStreak, recentDays } from "../../lib/streak";
 import { fromCents, toCents } from "../../lib/money";
 import { convertToBase } from "../currency/currency.service";
 import { toPublicRecord } from "./finance.mapper";
+import { upcomingExpenseCents } from "./recurring.service";
 
 export default async function financeRoutes(app: FastifyInstance) {
   app.post(
@@ -343,7 +346,7 @@ export default async function financeRoutes(app: FastifyInstance) {
 
     const { rows } = await db.execute<{ day: string }>(sql`
       select to_char(at at time zone ${timeZone}, 'YYYY-MM-DD') as day from (
-        select ${financialRecords.createdAt} as at from ${financialRecords} where ${financialRecords.userId} = ${userId}
+        select ${financialRecords.createdAt} as at from ${financialRecords} where ${financialRecords.userId} = ${userId} and not ${financialRecords.isAutomatic}
         union all
         select ${wishlistContributions.contributionDate} from ${wishlistContributions} where ${wishlistContributions.userId} = ${userId}
       ) logged
@@ -450,6 +453,8 @@ export default async function financeRoutes(app: FastifyInstance) {
       }
       const available =
         income - (fixed + variable + saving + savingFromContributions);
+      const today = todayIn(timeZone);
+      const upcoming = await upcomingExpenseCents(userId, user.currencyCode, from > today ? from : today, to);
       return reply.send({
         period: { from, to },
         currency: user.currencyCode,
@@ -461,6 +466,7 @@ export default async function financeRoutes(app: FastifyInstance) {
           total: fromCents(saving + savingFromContributions),
         },
         available: fromCents(available),
+        upcomingExpenses: fromCents(upcoming),
       });
     },
   );

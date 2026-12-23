@@ -8,6 +8,7 @@ import { queueConnection } from "./config/redis";
 import { processEmail } from "./jobs/email.job";
 import { processFxSync } from "./jobs/fx-sync.job";
 import { processPriceCheck } from "./jobs/price-check.job";
+import { processRecurringRecords } from "./jobs/recurring-records.job";
 import { processRelatedProducts } from "./jobs/related-products.job";
 import { emailQueue } from "./queues/email.queue";
 import { maintenanceQueue, registerSchedulers } from "./queues/maintenance.queue";
@@ -52,6 +53,7 @@ const maintenanceWorker = new Worker(
   async (job: Job) => {
     if (job.name === "price-check") return processPriceCheck();
     if (job.name === "fx-sync") return processFxSync();
+    if (job.name === "recurring-records") return processRecurringRecords();
     throw new Error(`Tarea desconocida: ${job.name}`);
   },
   { connection: queueConnection, concurrency: 1 },
@@ -63,7 +65,7 @@ maintenanceWorker.on("error", (error) => {
   console.error("[maintenance]", error.message);
 });
 registerSchedulers().then(
-  () => console.log(`[worker] tareas programadas: price-check "${env.PRICE_CHECK_CRON}", fx-sync "${env.FX_SYNC_CRON}" (${env.SCHEDULE_TZ})`),
+  () => console.log(`[worker] tareas programadas: price-check "${env.PRICE_CHECK_CRON}", fx-sync "${env.FX_SYNC_CRON}", recurring-records "${env.RECURRING_CRON}" (${env.SCHEDULE_TZ})`),
   (error: Error) => console.error("[worker] no se pudieron registrar las tareas programadas:", error.message),
 );
 

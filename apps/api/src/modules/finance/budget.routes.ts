@@ -5,6 +5,7 @@ import { db, budgets, financialRecords } from "@finwish/database";
 import { authenticate } from "../auth/authenticate";
 import {
   createBudgetSchema,
+  dayRange,
   idParamSchema,
   listBudgetsQuerySchema,
   updateBudgetSchema,
@@ -12,7 +13,6 @@ import {
 import { and, desc, eq, gte, lt, lte, sum } from "drizzle-orm";
 import { isCheckViolation, isExclusionViolation } from "../../lib/db-errors";
 import { toBudgetWithProgress, toPublicBudget } from "./finance.mapper";
-import { dayRange } from "../../lib/dates";
 import { toCents } from "../../lib/money";
 
 export default async function budgetRoutes(app: FastifyInstance) {

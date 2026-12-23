@@ -12,3 +12,5 @@ export * from './stores';
 export * from './amount';
 export * from './daily-allowance';
 export * from './finance.views';
+export * from './dates';
+export * from './recurring';

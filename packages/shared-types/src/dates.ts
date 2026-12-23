@@ -1,3 +1,5 @@
+// Días y meses en la zona horaria de la persona. Un día es "2026-12-23". Los usan la API y el worker.
+
 /** Diferencia entre la hora local de `timeZone` y UTC en ese instante, en ms (Buenos Aires: −3 h). */
 function offsetAt(instant: number, timeZone: string): number {
   // "sv-SE" escribe la fecha como 2026-12-23 16:31:00: alcanza con leerla como si fuera UTC

@@ -8,26 +8,27 @@ import { RemoveRecordDialog } from "./RemoveRecordDialog";
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 
-/** Un movimiento, con el lápiz y el tacho al costado. Los gastos no van en rojo: anotar es lo que está bien. */
-function RecordRow({
-  record,
-  baseCurrency,
+/** Fila de un movimiento, con el lápiz y el tacho al costado. Los gastos no van en rojo: anotar es lo que está bien. */
+export function MovementRow({
+  type,
+  category,
+  name,
+  amount,
+  details,
   onEdit,
   onRemove,
 }: {
-  record: RecordView;
-  baseCurrency: string;
+  type: RecordView["type"];
+  category: string;
+  name: string;
+  /** Ya formateado, sin signo. */
+  amount: string;
+  details: (string | null)[];
   onEdit: () => void;
   onRemove: () => void;
 }) {
-  const label = categoryLabel(record.category);
-  const name = record.description || label;
-  const isIncome = record.type === "INCOME";
-  const details = [
-    record.originalCurrency !== baseCurrency ? formatMoney(record.originalAmount, record.originalCurrency) : null,
-    record.description ? label : null,
-    record.bucketType === "FIXED" ? "Fijo" : record.bucketType === "SAVING" ? "Ahorro" : null,
-  ].filter(Boolean);
+  const isIncome = type === "INCOME";
+  const shown = details.filter(Boolean);
 
   return (
     <li className="flex min-h-[64px] items-center gap-3 py-2">
@@ -35,15 +36,15 @@ function RecordRow({
         aria-hidden="true"
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-chip border-pop border-outline ${isIncome ? "bg-semaphore-green text-on-pink" : "bg-track text-brand-purple"}`}
       >
-        <CategoryIcon category={record.category} />
+        <CategoryIcon category={category} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-ink">{name}</p>
         <p className="whitespace-nowrap text-sm font-bold leading-tight tracking-tight tabular-nums text-ink min-[360px]:text-base min-[360px]:tracking-normal">
           <span className="sr-only">{isIncome ? "Ingreso de " : "Gasto de "}</span>
-          {isIncome ? "+" : "−"} {formatMoney(record.amount, baseCurrency)}
+          {isIncome ? "+" : "−"} {amount}
         </p>
-        {details.length > 0 ? <p className="truncate text-xs font-semibold text-muted">{details.join(" · ")}</p> : null}
+        {shown.length > 0 ? <p className="text-xs font-semibold text-muted">{shown.join(" · ")}</p> : null}
       </div>
       <div className="-mr-2 flex shrink-0">
         <RowAction label={`Editar ${name}`} onClick={onEdit}>
@@ -54,6 +55,25 @@ function RecordRow({
         </RowAction>
       </div>
     </li>
+  );
+}
+
+function RecordRow({ record, baseCurrency, ...actions }: { record: RecordView; baseCurrency: string; onEdit: () => void; onRemove: () => void }) {
+  const label = categoryLabel(record.category);
+  return (
+    <MovementRow
+      type={record.type}
+      category={record.category}
+      name={record.description || label}
+      amount={formatMoney(record.amount, baseCurrency)}
+      details={[
+        record.originalCurrency !== baseCurrency ? formatMoney(record.originalAmount, record.originalCurrency) : null,
+        record.description ? label : null,
+        record.bucketType === "FIXED" ? "Fijo" : record.bucketType === "SAVING" ? "Ahorro" : null,
+        record.recurringId ? "Se repite" : null,
+      ]}
+      {...actions}
+    />
   );
 }
 

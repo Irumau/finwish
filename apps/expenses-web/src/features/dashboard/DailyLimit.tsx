@@ -15,7 +15,9 @@ const money = (value: number, currency: string) =>
 export function DailyLimit({ month, day }: { month: FinanceSummary; day: FinanceSummary }) {
   if (cents(month.income) === 0) return null;
   const { currency } = month;
-  const available = cents(month.available);
+  const upcoming = cents(month.upcomingExpenses);
+  // Lo que se va a anotar solo de acá a fin de mes ya tiene dueño
+  const available = cents(month.available) - upcoming;
   const spentToday = cents(day.expenses.variable);
   const daysLeft = daysLeftInMonth();
   const { limit, left, fromTomorrow } = dailyAllowance({ available, spentToday, daysLeft });
@@ -29,7 +31,7 @@ export function DailyLimit({ month, day }: { month: FinanceSummary; day: Finance
         <p className="text-sm font-semibold">
           {available > 0 && fromTomorrow !== null
             ? `Tu ahorro sigue intacto. Desde mañana podés gastar hasta ${money(fromTomorrow, currency)} por día.`
-            : "Lo que gastes de acá a fin de mes ya saldría de tu ahorro."}
+            : `${upcoming > 0 ? `Contando ${money(upcoming, currency)} que se anotan solos este mes. ` : ""}Lo que gastes de acá a fin de mes ya saldría de tu ahorro.`}
         </p>
       </section>
     );
@@ -55,6 +57,7 @@ export function DailyLimit({ month, day }: { month: FinanceSummary; day: Finance
           {daysLeft > 1 ? `Es tu disponible repartido en los ${daysLeft} días que le quedan al mes.` : "Es todo tu disponible: hoy termina el mes."}
         </p>
       )}
+      {upcoming > 0 ? <p className="text-xs font-semibold">Ya descuenta {money(upcoming, currency)} que se anotan solos este mes.</p> : null}
     </section>
   );
 }

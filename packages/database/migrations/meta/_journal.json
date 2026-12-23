@@ -71,6 +71,13 @@
       "when": 1798049517551,
       "tag": "0009_wonderful_george_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798058944706,
+      "tag": "0010_panoramic_albert_cleary",
+      "breakpoints": true
     }
   ]
 }

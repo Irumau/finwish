@@ -25,6 +25,11 @@ import {
   recordCategoriesResponseSchema,
   recordResponseSchema,
   streakResponseSchema,
+  createRecurringResponseSchema,
+  listRecurringResponseSchema,
+  recurringResponseSchema,
+  type CreateRecurringInput,
+  type UpdateRecurringInput,
   type CreateContributionInput,
   type CreateRecordInput,
   type RecordView,
@@ -58,9 +63,11 @@ const meResponseSchema = z.object({ user: userSchema });
 const updateUserResponseSchema = z.object({ message: z.string(), user: userSchema });
 const messageResponseSchema = z.object({ message: z.string() });
 
+const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** Arma la consulta de un período con la zona horaria del dispositivo. */
 function periodQuery(query: Record<string, string | number | undefined>): string {
-  const params = new URLSearchParams({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const params = new URLSearchParams({ timeZone: deviceTimeZone() });
   for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
   return params.toString();
 }
@@ -228,6 +235,14 @@ export function createApiClient(options: ApiClientOptions) {
       update: (id: string, input: UpdateRecordInput) =>
         request(`/finance/records/${id}`, recordResponseSchema, { method: "PATCH", body: input }),
       remove: (id: string) => requestVoid(`/finance/records/${id}`, { method: "DELETE" }),
+      /** Movimientos que se repiten, por próxima fecha. */
+      recurring: () => request("/finance/recurring", listRecurringResponseSchema),
+      createRecurring: (input: Omit<CreateRecurringInput, "timeZone">) =>
+        request("/finance/recurring", createRecurringResponseSchema, { method: "POST", body: { ...input, timeZone: deviceTimeZone() } }),
+      updateRecurring: (id: string, input: UpdateRecurringInput) =>
+        request(`/finance/recurring/${id}`, recurringResponseSchema, { method: "PATCH", body: input }),
+      /** Deja de repetirse; lo ya anotado queda. */
+      removeRecurring: (id: string) => requestVoid(`/finance/recurring/${id}`, { method: "DELETE" }),
     },
     goals: {
       /** Todas las metas con su progreso. */

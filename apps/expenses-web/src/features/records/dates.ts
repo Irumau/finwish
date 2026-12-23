@@ -49,6 +49,18 @@ export function dayLabel(day: string): string {
   return capitalize(text.replace(",", ""));
 }
 
+/** "28 de diciembre"; con el año si no es este. */
+export function longDay(day: string): string {
+  const sameYear = day.slice(0, 4) === today().slice(0, 4);
+  return new Date(`${day}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
+export function tomorrow(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return dayOf(date);
+}
+
 /**
  * Momento que se guarda para un movimiento de ese día. Si es hoy, ahora mismo (así queda arriba en la lista);
  * si es otro día, el mediodía, para que ningún cambio de zona horaria lo corra de fecha.

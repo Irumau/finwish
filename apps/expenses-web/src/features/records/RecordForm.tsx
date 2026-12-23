@@ -1,19 +1,22 @@
 import { useState, type FormEvent } from "react";
 import {
   createRecordSchema,
+  nextOccurrence,
   parseAmount,
-  SUPPORTED_CURRENCIES,
   updateRecordSchema,
+  type Frequency,
   type RecordView,
   type SupportedCurrency,
   type UpdateRecordInput,
 } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
-import { Checkbox, ChevronRightIcon, ErrorText, Field, FormActions, formatShortDate, SegmentedChoice, Select, TextInput } from "@finwish/ui";
+import { Checkbox, ChevronRightIcon, ErrorText, Field, FormActions, formatShortDate, SegmentedChoice, TextInput } from "@finwish/ui";
+import { AmountField } from "./AmountField";
 import { USUALLY_FIXED } from "./categories";
 import { CategoryPicker } from "./CategoryPicker";
-import { dayOf, momentFor, today } from "./dates";
-import { useSaveRecord } from "./hooks";
+import { dayOf, longDay, momentFor, today } from "./dates";
+import { FrequencySelect, frequencyLabel } from "./frequency";
+import { useCreateRecurring, useSaveRecord } from "./hooks";
 
 const TYPES = [
   { value: "EXPENSE", label: "Gasto" },
@@ -32,6 +35,7 @@ export function RecordForm({
   baseCurrency,
   initialDay = today(),
   initialType = "EXPENSE",
+  initialRepeat = "",
   onDone,
 }: {
   record: RecordView | null;
@@ -39,6 +43,7 @@ export function RecordForm({
   /** Fecha propuesta para un movimiento nuevo. Si no es hoy, los detalles se abren para que se vea. */
   initialDay?: string | undefined;
   initialType?: RecordView["type"] | undefined;
+  initialRepeat?: Frequency | "" | undefined;
   onDone: () => void;
 }) {
   const [type, setType] = useState<RecordView["type"]>(record?.type ?? initialType);
@@ -49,15 +54,22 @@ export function RecordForm({
   const [currency, setCurrency] = useState(record?.originalCurrency ?? baseCurrency);
   /** null = lo que corresponda a la categoría, hasta que la persona lo decida. */
   const [fixedChoice, setFixedChoice] = useState<boolean | null>(record ? record.bucketType === "FIXED" : null);
-  const [open, setOpen] = useState(!record && initialDay !== today());
+  /** "" = no se repite. Solo al anotar: uno ya anotado se cambia desde "Se repiten". */
+  const [repeat, setRepeat] = useState<Frequency | "">(initialRepeat);
+  const [open, setOpen] = useState(!record && (initialDay !== today() || initialRepeat !== ""));
   const [errors, setErrors] = useState<{ amount?: string | undefined; category?: string | undefined }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const save = useSaveRecord();
+  const createRecurring = useCreateRecurring();
+  const busy = save.isPending || createRecurring.isPending;
 
   const isExpense = type === "EXPENSE";
-  const fixed = isExpense && (fixedChoice ?? USUALLY_FIXED.has(category));
+  const fixed = isExpense && (fixedChoice ?? (repeat !== "" || USUALLY_FIXED.has(category)));
   // Los ahorros (aportes a metas) conservan su tipo: acá solo se decide entre fijo y variable
   const isSaving = record?.bucketType === "SAVING";
+
+  // Con fecha futura hoy no se anota nada: queda programado
+  const scheduled = repeat !== "" && day > today();
 
   // Editar otra cosa (la nota, la fecha) conserva la tasa con la que se anotó
   const converts =
@@ -96,6 +108,10 @@ export function RecordForm({
       },
       onError: (e: unknown) => setFormError(errorMessage(e, "No se pudo guardar.")),
     };
+    if (repeat) {
+      const { transactionDate: _moment, ...common } = check.data;
+      return createRecurring.mutate({ ...common, bucketType: fixed ? "FIXED" : "VARIABLE", frequency: repeat, startDate: day }, handlers);
+    }
     if (!record) return save.mutate({ id: null, input: check.data }, handlers);
 
     // Solo lo que cambió: si se manda el monto, el servidor lo vuelve a convertir con la tasa de hoy
@@ -126,48 +142,19 @@ export function RecordForm({
         }}
       />
 
-      <div className="flex flex-col gap-1.5">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-          <Field label="Monto" htmlFor="record-amount">
-            <TextInput
-              id="record-amount"
-              // <dialog> le da el foco al abrirse a lo que lleve este atributo; `autoFocus` de React no lo escribe
-              // Al editar no: en el celular el teclado taparía la hoja
-              ref={record ? undefined : (el) => el?.setAttribute("autofocus", "")}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-                setErrors((current) => ({ ...current, amount: undefined }));
-              }}
-              aria-invalid={errors.amount ? true : undefined}
-              aria-describedby={errors.amount ? "record-amount-error" : undefined}
-              // Un monto largo ("1.200.000,50") se achica para entrar al lado de la moneda en pantallas de 320 px
-              className={`h-16 font-display font-extrabold ${amount.length > 9 ? "text-[20px] min-[360px]:text-[24px]" : "text-[28px]"}`}
-            />
-          </Field>
-          <Field label="Moneda" htmlFor="record-currency">
-            <Select
-              id="record-currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="h-16 font-bold"
-            >
-              {SUPPORTED_CURRENCIES.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        {errors.amount ? <ErrorText id="record-amount-error">{errors.amount}</ErrorText> : null}
-        {converts ? (
-          <p className="text-sm text-muted">Lo pasamos a {baseCurrency} con la tasa de hoy y guardamos los dos montos.</p>
-        ) : null}
-      </div>
+      <AmountField
+        amount={amount}
+        currency={currency}
+        onAmount={(next) => {
+          setAmount(next);
+          setErrors((current) => ({ ...current, amount: undefined }));
+        }}
+        onCurrency={setCurrency}
+        error={errors.amount}
+        // Al editar no: en el celular el teclado taparía la hoja
+        focusOnOpen={!record}
+        note={converts ? `Lo pasamos a ${baseCurrency} con la tasa de ${scheduled ? "ese día" : "hoy"} y guardamos los dos montos.` : null}
+      />
 
       <div className="flex flex-col gap-1.5">
         <CategoryPicker
@@ -193,9 +180,9 @@ export function RecordForm({
           <span className="min-w-0 flex-1 truncate text-sm">
             <span className="font-bold text-ink">Detalles</span>
             <span className="text-muted">
-              {fixed ? " · Gasto fijo" : ""}
               {" · "}
               {day === today() ? "Hoy" : formatShortDate(day)}
+              {repeat ? ` · ${frequencyLabel(repeat)}` : fixed ? " · Gasto fijo" : record ? "" : " · No se repite"}
             </span>
           </span>
           <span aria-hidden="true" className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}>
@@ -213,12 +200,40 @@ export function RecordForm({
                 onChange={(e) => setNote(e.target.value)}
               />
             </Field>
-            <Field label="Fecha" htmlFor="record-day">
-              <TextInput id="record-day" type="date" max={today()} value={day} onChange={(e) => setDay(e.target.value || today())} />
+            {record ? null : (
+              <FrequencySelect
+                id="record-repeat"
+                value={repeat}
+                allowNone
+                onChange={(next) => {
+                  setRepeat(next);
+                  // Una fecha futura solo vale para lo que se repite
+                  if (!next && day > today()) setDay(today());
+                }}
+              />
+            )}
+            <Field label={repeat ? "Primera fecha" : "Fecha"} htmlFor="record-day">
+              <TextInput
+                id="record-day"
+                type="date"
+                max={repeat ? undefined : today()}
+                value={day}
+                onChange={(e) => setDay(e.target.value || today())}
+              />
             </Field>
+            {repeat ? (
+              <p role="status" className="-mt-2 text-sm text-muted">
+                {scheduled
+                  ? `Hoy no se anota nada. Se anota solo desde el ${longDay(day)}.`
+                  : `Este se anota ahora. El próximo se anota solo el ${longDay(nextOccurrence(day, repeat, today()))}.`}
+              </p>
+            ) : null}
+            {record?.recurringId ? (
+              <p className="-mt-2 text-sm text-muted">Viene de uno que se repite. Acá cambiás solo este.</p>
+            ) : null}
             {isExpense && !isSaving ? (
               <Checkbox checked={fixed} onChange={(e) => setFixedChoice(e.target.checked)}>
-                Es un gasto fijo, de los que se repiten todos los meses
+                Es un gasto fijo, como el alquiler o la luz
               </Checkbox>
             ) : null}
           </div>
@@ -226,7 +241,7 @@ export function RecordForm({
       </div>
 
       {formError ? <ErrorText>{formError}</ErrorText> : null}
-      <FormActions submit="Guardar" busy={save.isPending} onCancel={onDone} />
+      <FormActions submit="Guardar" busy={busy} onCancel={onDone} />
     </form>
   );
 }

@@ -36,6 +36,7 @@ export const env = {
   SCHEDULE_TZ: process.env.SCHEDULE_TZ ?? "America/Argentina/Buenos_Aires",
   PRICE_CHECK_CRON: process.env.PRICE_CHECK_CRON ?? "0 6 * * *", // revisión diaria de precios
   FX_SYNC_CRON: process.env.FX_SYNC_CRON ?? "0 */6 * * *", // tasas de cambio cada 6 horas
+  RECURRING_CRON: process.env.RECURRING_CRON ?? "2 * * * *", // cada hora: el día empieza a distinta hora según la persona
   // Los re-chequeos se reparten al azar en esta ventana para no golpear una tienda de golpe.
   PRICE_CHECK_SPREAD_MINUTES: positiveInt(process.env.PRICE_CHECK_SPREAD_MINUTES, 120),
   // Scraping nivel 2 (tiendas con protección anti-robots). Playwright es gratis; el desbloqueo de

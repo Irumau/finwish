@@ -74,7 +74,7 @@ export function BottomNav() {
             {item.label}
           </a>
         ) : (
-          <NavLink key={item.label} to={item.to} end className={({ isActive }) => look(isActive)}>
+          <NavLink key={item.label} to={item.to} end={item.to === "/"} className={({ isActive }) => look(isActive)}>
             {item.icon}
             {item.label}
           </NavLink>
