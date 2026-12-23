@@ -20,6 +20,7 @@ import {
   type ChangeEmailInput,
   type ChangePasswordInput,
   type CreateContributionInput,
+  type CreatePasswordInput,
   type GoogleLoginInput,
   type CreateSavingsGoalInput,
   type CreateUserInput,
@@ -187,6 +188,11 @@ export function createApiClient(options: ApiClientOptions) {
         request("/users/me", updateUserResponseSchema, { method: "PATCH", body: input }),
       /** Cambia la contraseña (pide la actual). El servidor cierra todas las sesiones. */
       changePassword: (input: ChangePasswordInput) => requestVoid("/users/me/password", { method: "PUT", body: input }),
+      /** Cuentas de Google sin contraseña: manda un código a su correo para crear la primera. */
+      requestPasswordCode: () => requestVoid("/users/me/password/code", { method: "POST" }),
+      /** Crea la primera contraseña con ese código. La sesión sigue abierta. */
+      createPassword: (input: CreatePasswordInput) =>
+        request("/users/me/password", updateUserResponseSchema, { method: "POST", body: input }),
       /** Cambia el correo (pide la contraseña). El correo nuevo queda sin verificar y el servidor cierra todas las sesiones. */
       changeEmail: (input: ChangeEmailInput) => requestVoid("/users/me/email", { method: "PUT", body: input }),
     },

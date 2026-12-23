@@ -8,13 +8,15 @@ import { Sheet } from "../../components/Sheet";
 import { COUNTRY_NAMES } from "../../lib/countries";
 import { logout } from "../../services/session";
 import { useAuth } from "../../store/auth";
+import { CreatePasswordForm } from "./CreatePasswordForm";
 import { EmailForm } from "./EmailForm";
 import { NameForm } from "./NameForm";
 import { PasswordForm } from "./PasswordForm";
 import { PriceAlertsToggle } from "./PriceAlertsToggle";
 import { RegionForm } from "./RegionForm";
+import { ThemeChoice } from "./ThemeChoice";
 
-type SheetName = "name" | "region" | "email" | "password";
+type SheetName = "name" | "region" | "email" | "password" | "create-password";
 
 export function ProfilePage() {
   const user = useAuth((s) => s.user);
@@ -29,9 +31,9 @@ export function ProfilePage() {
   const rows: ReadonlyArray<{ label: string; value: string; secret?: boolean; edit?: { sheet: SheetName; label: string } }> = [
     { label: "Nombre", value: `${user.firstName} ${user.lastName}`, edit: { sheet: "name", label: "Editar nombre y apellido" } },
     { label: "Correo", value: user.email, ...(user.hasPassword ? { edit: { sheet: "email" as const, label: "Cambiar correo" } } : {}) },
-    ...(user.hasPassword
-      ? [{ label: "Contraseña", value: "••••••••", secret: true, edit: { sheet: "password" as const, label: "Cambiar contraseña" } }]
-      : []),
+    user.hasPassword
+      ? { label: "Contraseña", value: "••••••••", secret: true, edit: { sheet: "password", label: "Cambiar contraseña" } }
+      : { label: "Contraseña", value: "Sin contraseña", edit: { sheet: "create-password", label: "Crear contraseña" } },
     { label: "País", value: COUNTRY_NAMES[user.countryCode] ?? user.countryCode, edit: { sheet: "region", label: "Cambiar país" } },
     { label: "Moneda", value: user.currencyCode, edit: { sheet: "region", label: "Cambiar moneda" } },
   ];
@@ -50,6 +52,7 @@ export function ProfilePage() {
     name: { title: "Cambiar nombre", body: <NameForm onDone={done} /> },
     region: { title: "País y moneda", body: <RegionForm onDone={done} /> },
     email: { title: "Cambiar correo", body: <EmailForm onCancel={() => setSheet(null)} /> },
+    "create-password": { title: "Crear contraseña", body: <CreatePasswordForm onDone={done} /> },
     password: { title: "Cambiar contraseña", body: <PasswordForm onCancel={() => setSheet(null)} /> },
   };
 
@@ -94,11 +97,11 @@ export function ProfilePage() {
 
         {user.hasPassword ? null : (
           <p className="rounded-card border-pop border-dashed border-outline bg-surface p-4 text-sm text-muted">
-            Entrás con Google, así que tu correo lo maneja tu cuenta de Google. Si querés entrar también con correo y contraseña,
-            cerrá sesión y elegí «¿Olvidaste tu contraseña?» en la pantalla de acceso.
+            Entrás con Google. Si creás una contraseña, vas a poder entrar también con tu correo y cambiarlo cuando quieras.
           </p>
         )}
 
+        <ThemeChoice />
         <PriceAlertsToggle />
 
         <Button

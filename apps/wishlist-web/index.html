@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>FinWish · Wishlist</title>
     <meta name="theme-color" content="#5B2BD1" />
+    <script>
+      // Aplica el tema elegido antes de dibujar la página, para que no parpadee. La clave es la de src/store/theme.ts.
+      try {
+        var theme = localStorage.getItem("finwish-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />

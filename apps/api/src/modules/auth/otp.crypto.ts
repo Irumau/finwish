@@ -1,6 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 
-export type OtpPurpose = "verify" | "reset";
+export type OtpPurpose = "verify" | "reset" | "create";
 
 /** Código de 6 dígitos, con ceros a la izquierda ("004217"). randomInt usa el generador criptográfico. */
 export function generateOtp(): string {

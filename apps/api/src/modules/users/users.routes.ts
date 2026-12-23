@@ -1,25 +1,31 @@
 import type { FastifyInstance } from "fastify";
 import { budgets, db, financialRecords, savingsGoals, users } from "@finwish/database";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import { toPublicUser } from "./users.mapper";
 import { isUniqueViolation } from "../../lib/db-errors";
 import {
   updateUserSchema,
   changePasswordSchema,
+  createPasswordSchema,
   changeEmailSchema,
   NO_PASSWORD_CODE,
 } from "@finwish/shared-types";
 import argon2 from "argon2";
 import { revokeAllUserTokens } from "../auth/tokens.service";
 import { sendVerificationCode } from "../auth/verification.service";
+import { checkOtp, issueOtp, OTP_TTL_MINUTES } from "../auth/otp.service";
+import { enqueueEmail } from "../../queues/email.queue";
+import { maskEmail } from "../../lib/mask-email";
 
 // Las cuentas creadas con Google no tienen contraseña: para esos cambios primero tienen que crear una.
 const NO_PASSWORD = {
   code: NO_PASSWORD_CODE,
   message:
-    "Tu cuenta entra con Google y todavía no tiene contraseña. Creá una desde \"¿Olvidaste tu contraseña?\" en la pantalla de acceso.",
+    "Tu cuenta entra con Google y todavía no tiene contraseña. Creá una desde tu perfil.",
 };
+
+const HAS_PASSWORD = { message: "Tu cuenta ya tiene contraseña. Para cambiarla te pedimos la actual." };
 
 export default async function userRoutes(app: FastifyInstance) {
   // Devuelve el usuario autenticado (identificado por su access token).
@@ -94,6 +100,17 @@ export default async function userRoutes(app: FastifyInstance) {
         await sendVerificationCode({ email: newEmail, firstName: user.firstName }).catch((error: Error) => {
           console.error("[users] no se pudo encolar el correo de verificación:", error.message);
         });
+        // Aviso al correo anterior: si no fue el dueño, es la única forma de que se entere
+        if (user.emailVerifiedAt) {
+          await enqueueEmail({
+            type: "email-changed",
+            to: user.email,
+            firstName: user.firstName,
+            newEmail: maskEmail(newEmail),
+          }).catch((error: Error) => {
+            console.error("[users] no se pudo encolar el aviso al correo anterior:", error.message);
+          });
+        }
         return reply.code(204).send();
       } catch (error) {
         if (isUniqueViolation(error)) {
@@ -156,6 +173,59 @@ export default async function userRoutes(app: FastifyInstance) {
 
       await revokeAllUserTokens(userId);
       return reply.code(204).send();
+    },
+  );
+
+  // Primera contraseña de una cuenta que entra solo con Google, en dos pasos. El código al correo es obligatorio:
+  // con solo la sesión, un access token robado alcanzaría para quedarse con la cuenta.
+  app.post(
+    "/users/me/password/code",
+    { preHandler: authenticate, config: { rateLimit: { max: 3, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const [user] = await db.select().from(users).where(eq(users.id, request.user.sub));
+      if (!user) return reply.code(404).send({ message: "Usuario no encontrado" });
+      if (user.passwordHash) return reply.code(409).send(HAS_PASSWORD);
+
+      const code = await issueOtp("create", user.email);
+      // null = se pidió otro hace menos de un minuto: ese código sigue sirviendo
+      if (code) {
+        await enqueueEmail({
+          type: "create-password",
+          to: user.email,
+          firstName: user.firstName,
+          code,
+          expiresInMinutes: OTP_TTL_MINUTES,
+        });
+      }
+      return reply.code(202).send();
+    },
+  );
+
+  app.post(
+    "/users/me/password",
+    { preHandler: authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const result = createPasswordSchema.safeParse(request.body);
+      if (!result.success) return reply.code(400).send({ details: result.error.issues });
+
+      const [user] = await db.select().from(users).where(eq(users.id, request.user.sub));
+      if (!user) return reply.code(404).send({ message: "Usuario no encontrado" });
+      if (user.passwordHash) return reply.code(409).send(HAS_PASSWORD);
+
+      if ((await checkOtp("create", user.email, result.data.code)) !== "ok") {
+        return reply.code(403).send({ message: "El código es incorrecto o ya venció. Pedí uno nuevo." });
+      }
+
+      const [updated] = await db
+        .update(users)
+        .set({ passwordHash: await argon2.hash(result.data.newPassword), updatedAt: new Date() })
+        // Si otra pestaña ya creó una, no se pisa
+        .where(and(eq(users.id, user.id), isNull(users.passwordHash)))
+        .returning();
+      if (!updated) return reply.code(409).send(HAS_PASSWORD);
+
+      // No se cierran las sesiones: no había una contraseña anterior que alguien pudiera conocer
+      return reply.send({ message: "Contraseña creada", user: toPublicUser(updated) });
     },
   );
 

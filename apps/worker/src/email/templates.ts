@@ -236,6 +236,54 @@ export function renderEmail(data: EmailJobData, options: RenderOptions): Rendere
     };
   }
 
+  if (data.type === "create-password") {
+    const note = `Vence en ${data.expiresInMinutes} minutos`;
+    const footnote =
+      "Si no pediste crear una contraseña, ignorá este correo: tu cuenta sigue igual. Nadie de FinWish te va a pedir este código.";
+    return {
+      subject: `${data.code} es tu código para crear la contraseña`,
+      html: layout(
+        {
+          preheader: `Código para crear tu contraseña: ${data.code}. ${note}.`,
+          title: "Creá tu contraseña",
+          paragraphs: [
+            `Hola ${name}, hasta ahora entrabas solo con Google. Ingresá este código en FinWish para sumar una contraseña a tu cuenta.`,
+          ],
+          code: data.code,
+          codeNote: note,
+          footnote,
+        },
+        options,
+      ),
+      text: textVersion({
+        title: "Creá tu contraseña",
+        lines: [`Hola ${data.firstName}, ingresá este código en FinWish para sumar una contraseña a tu cuenta.`],
+        code: data.code,
+        note,
+        footnote,
+      }),
+    };
+  }
+
+  if (data.type === "email-changed") {
+    const footnote =
+      "Si no fuiste vos, alguien conoce tu contraseña: cambiala en los otros sitios donde la uses. Es el último correo que mandamos a esta dirección.";
+    const line = `el correo de tu cuenta cambió a ${data.newEmail}. Desde ahora entrás con ese correo. Por seguridad cerramos las sesiones que tenías abiertas.`;
+    return {
+      subject: "Cambiaste el correo de tu cuenta de FinWish",
+      html: layout(
+        {
+          preheader: `El correo de tu cuenta cambió a ${data.newEmail}.`,
+          title: "Tu correo cambió",
+          paragraphs: [`Hola ${name}, ${escapeHtml(line)}`],
+          footnote,
+        },
+        options,
+      ),
+      text: textVersion({ title: "Tu correo cambió", lines: [`Hola ${data.firstName}, ${line}`], footnote }),
+    };
+  }
+
   if (data.type === "price-alert") return renderPriceAlert(data, name, options);
 
   const footnote =

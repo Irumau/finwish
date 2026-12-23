@@ -78,6 +78,10 @@ export const changePasswordSchema = z.object({
   newPassword: passwordField,
 });
 
+/** Crear la primera contraseña (cuentas que entran solo con Google): se confirma con un código enviado al correo. */
+export const createPasswordSchema = z.object({ code: otpCodeField, newPassword: passwordField });
+export type CreatePasswordInput = z.infer<typeof createPasswordSchema>;
+
 export const changeEmailSchema = z.object({
   newEmail: emailField,
   currentPassword: currentPasswordField,

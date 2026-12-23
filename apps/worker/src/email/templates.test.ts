@@ -37,6 +37,18 @@ describe("renderEmail", () => {
     assert.ok(!/\d{6}/.test(mail.text));
   });
 
+  it("crear contraseña: lleva el código y su propio título", () => {
+    const mail = renderEmail({ ...verify, type: "create-password" }, opts);
+    assert.match(mail.subject, /042917.*crear/);
+    assert.ok(mail.html.includes("Creá tu contraseña") && mail.text.includes("042917"));
+  });
+
+  it("cambio de correo: avisa a dónde cambió, sin código ni botón", () => {
+    const mail = renderEmail({ type: "email-changed", to: "a@b.com", firstName: "Mauricio", newEmail: "o***@gmail.com" }, opts);
+    assert.ok(mail.html.includes("o***@gmail.com") && mail.text.includes("o***@gmail.com"));
+    assert.ok(!mail.html.includes("Abrir FinWish") && !/\d{6}/.test(mail.text));
+  });
+
   it("escapa HTML en el nombre (no se puede inyectar marcado)", () => {
     const mail = renderEmail({ ...verify, firstName: '<script>alert("x")</script>' }, opts);
     assert.ok(!mail.html.includes("<script>"));
