@@ -32,6 +32,7 @@ describe("looksBlocked", () => {
       "https://arg.shein.com/risk/challenge?captcha_type=909&redirection=https%3A%2F%2Farg.shein.com%2Fx-p-1.html&risk-id=E49";
     assert.equal(looksBlocked("<html>" + "x".repeat(100_000) + "</html>", 200, "", challenge), true);
     assert.equal(isChallengeUrl("https://www.amazon.com/errors_page/validateCaptcha"), true);
+    assert.equal(isChallengeUrl("https://www.mercadolibre.com.ar/gz/account-verification?go=x"), true);
   });
   it("una URL de producto normal no es una verificación (ni siquiera si el slug dice captcha)", () => {
     assert.equal(isChallengeUrl("https://arg.shein.com/Dress-p-580192397.html"), false);

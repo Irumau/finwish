@@ -1,16 +1,16 @@
 import type { Job } from "bullmq";
-import { desc, eq } from "drizzle-orm";
-import { db, products, productPriceHistory, type Product } from "@finwish/database";
+import { eq } from "drizzle-orm";
+import { db, products, type Product } from "@finwish/database";
 import type { UrlScrapeJobData } from "@finwish/shared-types";
 import { trySendPriceAlerts } from "../alerts/price-alerts";
 import { env } from "../config/env";
 import { FetchError } from "../lib/safe-fetch";
 import { enqueueRelatedProducts } from "../queues/related-products.queue";
 import { scrapeCascade } from "../scrapers/cascade";
-import { isComplete, scrapeLevel1, type ScrapeData } from "../scrapers/level1-http.scraper";
+import { scrapeLevel1, type ScrapeData } from "../scrapers/level1-http.scraper";
 import { scrapeLevel2, type Need } from "../scrapers/level2";
 import { level2Slots } from "../scrapers/level2-slots";
-import { planPriceUpdate } from "../scrapers/price-update";
+import { saveFirstRead, saveRecheck } from "./save-product";
 
 /**
  * Nivel 1 (HTTP simple) y, si la tienda nos frena o no se obtuvieron los datos, nivel 2
@@ -65,35 +65,9 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
     return { status: "NEEDS_MANUAL_INPUT", reason };
   }
 
-  const now = new Date();
-  const { title, imageUrl, storeName, price, currency, gtin, model } = data;
+  const status = await saveFirstRead(product.id, data);
+  const { price, currency } = data;
   const hasPrice = price !== undefined && currency !== undefined;
-  const status = isComplete(data) ? "COMPLETED" : "NEEDS_MANUAL_INPUT";
-
-  await db
-    .update(products)
-    .set({
-      // Solo se pisa lo que se obtuvo: un dato faltante no borra uno que ya existía
-      ...(title !== undefined && { title }),
-      ...(imageUrl !== undefined && { imageUrl }),
-      ...(storeName !== undefined && { storeName }),
-      ...(gtin !== undefined && { gtin }),
-      ...(model !== undefined && { model }),
-      ...(hasPrice && { currentPrice: price.toFixed(2), currency }),
-      scrapeStatus: status,
-      lastScrapedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(products.id, product.id));
-
-  // Primer punto del historial de precios (el cron diario añadirá los siguientes)
-  if (hasPrice) {
-    await db.insert(productPriceHistory).values({
-      productId: product.id,
-      price: price.toFixed(2),
-      currency,
-    });
-  }
 
   // Con el producto resuelto se buscan ofertas más baratas. Si falla el encolado, el scrapeo
   // ya quedó guardado: solo se pierde la búsqueda de ofertas, y se lanza al volver a verlo.
@@ -126,47 +100,18 @@ async function processRecheck(job: Job<UrlScrapeJobData>, product: Product) {
     if (transient && !isLastAttempt) throw error; // BullMQ reintenta con backoff
     const reason = error instanceof Error ? error.message : String(error);
     console.warn(`[recheck] ${product.url} sin cambios (${reason})`);
+    await trySendPriceAlerts(product.id); // el precio pudo haberlo actualizado el ayudante de la PC, que no manda correos
     return { status: "UNCHANGED", reason };
   }
 
   const { price, currency } = data;
   if (price === undefined || currency === undefined) {
     console.warn(`[recheck] ${product.url} sin cambios (la tienda no entregó precio)`);
+    await trySendPriceAlerts(product.id);
     return { status: "UNCHANGED", reason: "sin precio" };
   }
 
-  const [last] = await db
-    .select({ price: productPriceHistory.price, recordedAt: productPriceHistory.recordedAt })
-    .from(productPriceHistory)
-    .where(eq(productPriceHistory.productId, product.id))
-    .orderBy(desc(productPriceHistory.recordedAt))
-    .limit(1);
-
-  const now = new Date();
-  const plan = planPriceUpdate({
-    oldPrice: product.currentPrice === null ? null : Number(product.currentPrice),
-    oldCurrency: product.currency,
-    newPrice: price,
-    newCurrency: currency,
-    lastPoint: last ? { price: Number(last.price), recordedAt: last.recordedAt ?? new Date(0) } : null,
-    now,
-  });
-
-  await db
-    .update(products)
-    .set({
-      currentPrice: price.toFixed(2),
-      currency,
-      // Productos guardados antes de que se leyeran los códigos: se completan acá, sin pisar los que ya están
-      gtin: product.gtin ?? data.gtin ?? null,
-      model: product.model ?? data.model ?? null,
-      lastScrapedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(products.id, product.id));
-  if (plan.insertPoint) {
-    await db.insert(productPriceHistory).values({ productId: product.id, price: price.toFixed(2), currency });
-  }
+  const plan = await saveRecheck(product, { ...data, price, currency });
   // Siempre, no solo si cambió: el usuario pudo cambiar el precio que quiere pagar
   await trySendPriceAlerts(product.id);
 

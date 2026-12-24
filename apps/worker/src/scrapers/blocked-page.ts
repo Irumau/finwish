@@ -35,7 +35,7 @@ export function isChallengeUrl(rawUrl: string): boolean {
   try {
     const url = new URL(rawUrl);
     if (url.searchParams.has("captcha_type")) return true;
-    return /^\/(risk\/challenge|captcha|errors_page\/validateCaptcha|sorry\/|cdn-cgi\/challenge-platform)/i.test(url.pathname);
+    return /^\/(risk\/challenge|captcha|errors_page\/validateCaptcha|gz\/account-verification|sorry\/|cdn-cgi\/challenge-platform)/i.test(url.pathname);
   } catch {
     return false;
   }

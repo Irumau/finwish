@@ -13,6 +13,7 @@
     "brightdata:try": "tsx src/offers/try-brightdata.ts",
     "related:run": "tsx src/offers/run-related.ts",
     "scrape:debug": "tsx src/scrapers/debug.ts",
+    "ayudante": "tsx src/helper/index.ts",
     "maintenance:run": "tsx src/jobs/run-maintenance.ts"
   },
   "dependencies": {

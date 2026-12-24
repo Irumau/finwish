@@ -15,6 +15,7 @@
     "build": "turbo run build",
     "build:deploy": "node deploy/build.mjs",
     "typecheck": "turbo run typecheck",
+    "ayudante": "pnpm --filter @finwish/worker ayudante",
     "db:generate": "pnpm --filter @finwish/database db:generate",
     "db:migrate": "pnpm --filter @finwish/database db:migrate",
     "db:seed": "pnpm --filter @finwish/database db:seed",
