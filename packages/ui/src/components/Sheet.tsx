@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { useModalDialog } from "../lib/useModalDialog";
-import { Button } from "./Button";
+import { CloseIcon } from "./icons";
 
 /**
  * Hoja modal reutilizable: usa <dialog> nativo, así el navegador se ocupa del foco, de Esc y del fondo.
@@ -41,9 +41,15 @@ export function Sheet({
             </h2>
             {subtitle ? <p className="mt-0.5 line-clamp-2 text-sm text-muted">{subtitle}</p> : null}
           </div>
-          <Button variant="plain" onClick={onClose} className="shrink-0">
-            Cerrar
-          </Button>
+          {/* Discreto a propósito: la acción de la hoja (Guardar, Sumar) es la que tiene que resaltar */}
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={onClose}
+            className="hover-soft -mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-chip text-muted"
+          >
+            <CloseIcon strokeWidth={2.6} />
+          </button>
         </div>
         {children}
       </div>

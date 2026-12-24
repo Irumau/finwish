@@ -83,7 +83,7 @@ export function RowAction({ label, onClick, children }: { label: string; onClick
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="hover-soft inline-flex h-11 w-11 items-center justify-center rounded-chip text-brand-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-purple"
+      className="hover-soft inline-flex h-11 w-11 items-center justify-center rounded-chip text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-purple"
     >
       {children}
     </button>
@@ -115,14 +115,16 @@ export function RecordList({
   return (
     <div className="flex flex-col gap-4">
       {groups.map(([day, items], index) => {
-        const spent = items.reduce((total, r) => total + (r.type === "EXPENSE" ? cents(r.amount) : 0), 0);
+        const expenses = items.filter((r) => r.type === "EXPENSE");
+        const spent = expenses.reduce((total, r) => total + cents(r.amount), 0);
         const complete = !partial || index < groups.length - 1;
         return (
           <section key={day}>
             {hideDays ? null : (
               <div className="flex items-baseline justify-between gap-3 border-b-2 border-track pb-1">
                 <h2 className="font-display text-base font-extrabold text-ink">{dayLabel(day)}</h2>
-                {spent > 0 && complete ? (
+                {/* Con un solo gasto, el total repetiría el renglón de abajo */}
+                {expenses.length > 1 && complete ? (
                   <p className="shrink-0 text-sm font-semibold tabular-nums text-muted">
                     <span className="sr-only">Gastaste </span>− {formatMoney((spent / 100).toFixed(2), baseCurrency)}
                   </p>

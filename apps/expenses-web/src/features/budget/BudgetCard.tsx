@@ -1,51 +1,48 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import type { BudgetSettings, FinanceSummary } from "@finwish/shared-types";
-import { ChevronRightIcon } from "@finwish/ui";
+import { Section, sectionCard } from "../dashboard/Section";
 import { byUse, CapRow } from "./CapRow";
 import { GuideBars } from "./GuideBars";
 import { useCaps } from "./hooks";
 
 const SHOWN = 3;
+const page = "/presupuesto";
 
-/** El presupuesto en Inicio, según el modo. En Ligero es solo la entrada para elegir otro. */
+/** El presupuesto en Inicio, según el modo. En Ligero es solo la invitación a elegir otro. */
 export function BudgetCard({ settings, month }: { settings: BudgetSettings; month: FinanceSummary }) {
   const caps = useCaps(settings.mode === "DETAILED");
 
-  if (settings.mode === "LIGHT") return <Shell link="Organizar mi mes con un presupuesto" />;
+  if (settings.mode === "LIGHT") {
+    return (
+      <Section title="Presupuesto" link={{ to: page, label: "Elegir" }}>
+        <p className="text-sm text-muted">Repartí tus ingresos o ponele un tope a lo que quieras cuidar.</p>
+      </Section>
+    );
+  }
   if (settings.mode === "GUIDED") {
     return (
-      <Shell link="Ver presupuesto">
+      <Section title="Presupuesto" link={{ to: page, label: "Ver" }}>
         {Number(month.income) === 0 ? (
           <p className="text-sm text-muted">Anotá un ingreso de este mes y lo repartimos en tres.</p>
         ) : (
-          <GuideBars compact month={month} settings={settings} />
+          <div className={sectionCard}>
+            <GuideBars compact month={month} settings={settings} />
+          </div>
         )}
-      </Shell>
+      </Section>
     );
   }
   const items = caps.data ? byUse(caps.data.budgets) : [];
   return (
-    <Shell link={caps.data && items.length === 0 ? "Poner mi primer tope" : items.length > SHOWN ? `Ver los ${items.length} topes` : "Ver presupuesto"}>
+    <Section title="Presupuesto" link={{ to: page, label: items.length > SHOWN ? `Ver los ${items.length}` : "Ver" }}>
       {items.length > 0 ? (
-        <ul className="flex flex-col gap-3">
+        <ul className={`flex flex-col gap-3 ${sectionCard}`}>
           {items.slice(0, SHOWN).map((cap) => (
             <CapRow key={cap.id} cap={cap} currency={month.currency} />
           ))}
         </ul>
+      ) : caps.data ? (
+        <p className="text-sm text-muted">Poné tu primer tope y seguilo desde acá.</p>
       ) : null}
-    </Shell>
-  );
-}
-
-function Shell({ link, children }: { link: string; children?: ReactNode }) {
-  return (
-    <section aria-label="Presupuesto" className="flex flex-col gap-2 rounded-card border-pop border-outline bg-surface px-4 py-2 shadow-pop">
-      {children ? <div className="pt-2">{children}</div> : null}
-      <Link to="/presupuesto" className="flex min-h-touch items-center justify-between gap-2 text-sm font-bold text-brand-link">
-        {link}
-        <ChevronRightIcon size={18} />
-      </Link>
-    </section>
+    </Section>
   );
 }

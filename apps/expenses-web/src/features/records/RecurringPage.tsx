@@ -30,7 +30,7 @@ export function RecurringPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Se repiten" subtitle="Lo que se anota solo" />
+      <PageHeader title="Lo que se repite" subtitle="Se anota solo cuando llega el día" />
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pt-3">
         <Link to="/registros" className="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-sm font-bold text-brand-link">
           <ChevronLeftIcon size={18} />

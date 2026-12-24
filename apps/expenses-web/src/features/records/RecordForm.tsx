@@ -54,7 +54,7 @@ export function RecordForm({
   const [currency, setCurrency] = useState(record?.originalCurrency ?? baseCurrency);
   /** null = lo que corresponda a la categoría, hasta que la persona lo decida. */
   const [fixedChoice, setFixedChoice] = useState<boolean | null>(record ? record.bucketType === "FIXED" : null);
-  /** "" = no se repite. Solo al anotar: uno ya anotado se cambia desde "Se repiten". */
+  /** "" = no se repite. Solo al anotar: uno ya anotado se cambia desde "Lo que se repite". */
   const [repeat, setRepeat] = useState<Frequency | "">(initialRepeat);
   const [open, setOpen] = useState(!record && (initialDay !== today() || initialRepeat !== ""));
   const [errors, setErrors] = useState<{ amount?: string | undefined; category?: string | undefined }>({});

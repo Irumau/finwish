@@ -44,15 +44,12 @@ export function StreakWeek({ streak }: { streak: Streak | undefined }) {
           );
         })}
       </ul>
-      <p className="min-h-[1.25rem] text-center text-[13px] font-semibold text-band-text">
-        {!streak
-          ? ""
-          : loggedToday
-            ? "¡Hoy ya sumaste a tu racha!"
-            : streak.current > 0
-              ? "Anotá algo hoy para seguir la racha."
-              : "Anotá algo hoy y empezá una racha."}
-      </p>
+      {/* Si hoy ya anotó, el casillero y la racha de arriba lo dicen */}
+      {streak && !loggedToday ? (
+        <p className="text-center text-[13px] font-semibold text-band-text">
+          {streak.current > 0 ? "Anotá algo hoy para seguir la racha." : "Anotá algo hoy y empezá una racha."}
+        </p>
+      ) : null}
     </div>
   );
 }

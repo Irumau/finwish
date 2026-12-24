@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
 import { Button, LoadError, PageHeader, PlusIcon, SparkIcon } from "@finwish/ui";
@@ -12,9 +11,10 @@ import { RecordEditor } from "../records/RecordEditor";
 import { RecordList } from "../records/RecordList";
 import { AvailableRing } from "./AvailableRing";
 import { AvoidedSheet } from "./AvoidedSheet";
-import { DailyLimit } from "./DailyLimit";
+import { DailyLimit, FirstIncome } from "./DailyLimit";
 import { NearestGoalCard } from "./GoalCard";
 import { useActiveGoals } from "./hooks";
+import { Section } from "./Section";
 import { StreakBadge, StreakWeek } from "./StreakWeek";
 
 const todayText = () => {
@@ -22,7 +22,7 @@ const todayText = () => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const mainAction = "min-h-[56px] px-2 font-display text-[15px] font-extrabold leading-tight min-[360px]:text-base";
+const mainAction = "min-h-[56px] whitespace-nowrap px-2 font-display text-[15px] font-extrabold leading-tight min-[360px]:text-base";
 
 /** Inicio de la app de gastos: cuánto queda este mes y para hoy, la racha, la meta más cercana y lo de hoy. */
 export function HomePage() {
@@ -38,6 +38,8 @@ export function HomePage() {
   const [open, setOpen] = useState<"expense" | "income" | "avoided" | null>(null);
   if (!user) return null;
   const close = () => setOpen(null);
+  // Sin ingresos no hay nada que calcular: el primer paso pasa adelante
+  const needsIncome = summary.data !== undefined && Number(summary.data.income) === 0;
 
   return (
     <AppShell>
@@ -56,20 +58,23 @@ export function HomePage() {
       </PageHeader>
 
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5">
-        {summary.data && daySummary.data && settings ? (
+        {needsIncome ? (
+          <FirstIncome onAdd={() => setOpen("income")} />
+        ) : summary.data && daySummary.data && settings ? (
           <DailyLimit month={summary.data} day={daySummary.data} settings={settings} />
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Button className={mainAction} onClick={() => setOpen("expense")}>
+        <div className="grid grid-cols-[auto_auto] gap-2.5 min-[360px]:gap-3">
+          <Button variant={needsIncome ? "plain" : "primary"} className={mainAction} onClick={() => setOpen("expense")}>
             <PlusIcon strokeWidth={3} />
             Registrar
           </Button>
           <Button variant="plain" className={mainAction} onClick={() => setOpen("avoided")}>
-            <span className="shrink-0 text-brand-purple">
+            {/* A 320 px el ícono no entra; el texto alcanza */}
+            <span className="hidden shrink-0 text-brand-purple min-[360px]:block">
               <SparkIcon />
             </span>
-            <span className="text-left">Gasto evitado</span>
+            Gasto evitado
           </Button>
         </div>
 
@@ -81,13 +86,7 @@ export function HomePage() {
           <NearestGoalCard goal={goals.data[0]} currency={user.currencyCode} />
         ) : null}
 
-        <section>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-extrabold text-ink">Hoy</h2>
-            <Link to="/registros" className="inline-flex min-h-touch items-center text-sm font-bold text-brand-link">
-              Ver todo
-            </Link>
-          </div>
+        <Section title="Hoy" link={{ to: "/registros", label: "Ver todo" }}>
           {records.isPending ? (
             <p role="status" className="text-sm font-semibold text-muted">
               Cargando…
@@ -99,7 +98,7 @@ export function HomePage() {
           ) : (
             <RecordList hideDays records={records.data.items} baseCurrency={user.currencyCode} />
           )}
-        </section>
+        </Section>
       </main>
 
       {open === "avoided" ? <AvoidedSheet currency={user.currencyCode} onClose={close} /> : null}

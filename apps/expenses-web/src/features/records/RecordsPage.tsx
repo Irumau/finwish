@@ -41,24 +41,25 @@ export function RecordsPage() {
           </MonthButton>
         </div>
 
-        <dl className="grid grid-cols-2 divide-x-2 divide-track rounded-card border-pop border-outline bg-surface py-3 shadow-pop">
-          <Total label="Gastos" value={spent === null ? null : formatMoney(spent.toFixed(2), currency)} />
-          <Total label="Ingresos" value={summary.data ? formatMoney(summary.data.income, currency) : null} />
-        </dl>
+        <div className="rounded-card border-pop border-outline bg-surface shadow-pop">
+          <dl className="grid grid-cols-2 divide-x-2 divide-track py-3">
+            <Total label="Gastos" value={spent === null ? null : formatMoney(spent.toFixed(2), currency)} />
+            <Total label="Ingresos" value={summary.data ? formatMoney(summary.data.income, currency) : null} />
+          </dl>
+          <Link
+            to="/registros/repetidos"
+            className="flex min-h-touch items-center gap-2 border-t-pop border-track px-3 text-sm font-bold text-brand-link min-[360px]:px-4"
+          >
+            <RefreshIcon size={18} />
+            <span className="flex-1">Lo que se repite</span>
+            <ChevronRightIcon size={18} />
+          </Link>
+        </div>
 
         <Button className="min-h-[52px] w-full font-display text-base font-extrabold" onClick={() => setAdding(true)}>
           <PlusIcon strokeWidth={3} />
           Registrar
         </Button>
-
-        <Link
-          to="/registros/repetidos"
-          className="hover-soft -my-1 flex min-h-touch items-center gap-2 rounded-chip text-sm font-bold text-brand-link"
-        >
-          <RefreshIcon />
-          <span className="flex-1">Los que se repiten</span>
-          <ChevronRightIcon size={18} />
-        </Link>
 
         <SegmentedTabs<Filter>
           label="Qué movimientos ver"

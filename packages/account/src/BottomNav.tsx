@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { APP_URLS, useAppName, type AppName } from "./apps";
 
 /**
@@ -23,11 +23,12 @@ const icon = (children: ReactNode, fill = false) => (
   </svg>
 );
 
-/** `app`: a cuál pertenece la pantalla; sin `app`, la tienen las dos. */
-const ITEMS: ReadonlyArray<{ app?: AppName; to: string; label: string; icon: ReactNode }> = [
+/** `app`: a cuál pertenece la pantalla; sin `app`, la tienen las dos. `also`: otra pantalla a la que se entra desde esta. */
+const ITEMS: ReadonlyArray<{ app?: AppName; to: string; also?: string; label: string; icon: ReactNode }> = [
   {
     app: "expenses",
     to: "/",
+    also: "/presupuesto",
     label: "Inicio",
     icon: icon(<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />),
   },
@@ -62,6 +63,7 @@ const look = (active: boolean) =>
 
 export function BottomNav() {
   const app = useAppName();
+  const { pathname } = useLocation();
   return (
     <nav
       aria-label="Principal"
@@ -74,7 +76,7 @@ export function BottomNav() {
             {item.label}
           </a>
         ) : (
-          <NavLink key={item.label} to={item.to} end={item.to === "/"} className={({ isActive }) => look(isActive)}>
+          <NavLink key={item.label} to={item.to} end={item.to === "/"} className={({ isActive }) => look(isActive || pathname === item.also)}>
             {item.icon}
             {item.label}
           </NavLink>

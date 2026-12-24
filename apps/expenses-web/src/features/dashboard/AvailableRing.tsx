@@ -27,14 +27,14 @@ function Arc({ from, share, color }: { from: number; share: number; color: strin
 }
 
 /** El importe entra siempre en el hueco del anillo: cuanto más largo, más chico. */
-const amountSize = (text: string) => (text.length <= 7 ? "text-[30px]" : text.length <= 9 ? "text-[26px]" : text.length <= 12 ? "text-[20px]" : "text-base");
+const amountSize = (text: string) => (text.length <= 7 ? "text-[28px]" : text.length <= 9 ? "text-[22px]" : text.length <= 12 ? "text-[18px]" : "text-base");
 
 /** "44 %"; algo que existe pero no llega a 1 dice "<1 %". */
 const percentText = (share: number) => (share > 0 && share < 0.01 ? "<1 %" : `${Math.round(share * 100)} %`);
 
 /**
  * Disponible real del mes: ingresos menos gastos y ahorro a metas. El anillo es el total de ingresos.
- * Nunca es una alarma: si no hay ingresos anotados, o los gastos los superan, sugiere anotar lo que falte.
+ * Nunca es una alarma: si los gastos superan los ingresos, pregunta si falta anotar uno.
  */
 export function AvailableRing({ summary, onAddIncome }: { summary: FinanceSummary | undefined; onAddIncome: () => void }) {
   const income = Number(summary?.income ?? 0);
@@ -50,8 +50,8 @@ export function AvailableRing({ summary, onAddIncome }: { summary: FinanceSummar
 
   return (
     <div className="flex flex-col items-center gap-2.5">
-      <div className="relative h-[172px] w-[172px]">
-        <svg width="172" height="172" viewBox="0 0 172 172" fill="none" aria-hidden="true">
+      <div className="relative h-[156px] w-[156px]">
+        <svg width="156" height="156" viewBox="0 0 172 172" fill="none" aria-hidden="true">
           <circle cx="86" cy="86" r={RADIUS} stroke="var(--color-band-accent)" strokeWidth={STROKE} />
           <Arc from={0} share={spent / whole} color="var(--color-ring-spent)" />
           <Arc from={spent / whole} share={saved / whole} color="var(--color-ring-saved)" />
@@ -71,13 +71,13 @@ export function AvailableRing({ summary, onAddIncome }: { summary: FinanceSummar
           <Legend color="var(--color-ring-saved)">Ahorro a metas {available >= 0 ? percentText(saved / income) : null}</Legend>
         </ul>
       ) : null}
-      {summary && available <= 0 ? (
+      {summary && income > 0 && available <= 0 ? (
         <button
           type="button"
           onClick={onAddIncome}
           className="min-h-touch text-sm font-bold text-white underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
-          {income > 0 ? "¿Te falta anotar un ingreso?" : "Anotá un ingreso para calcularlo"}
+          ¿Te falta anotar un ingreso?
         </button>
       ) : null}
     </div>

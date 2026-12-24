@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { BudgetMode } from "@finwish/shared-types";
 import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
-import { Button, ChevronLeftIcon, ErrorText, LoadError, PageHeader } from "@finwish/ui";
+import { Button, ChevronLeftIcon, ErrorText, LoadError, PageHeader, SegmentedChoice } from "@finwish/ui";
 import { currentMonth, monthLabel } from "../records/dates";
 import { useMonthSummary } from "../records/hooks";
 import { CapsSection } from "./CapsSection";
@@ -11,10 +11,14 @@ import { GuideBars } from "./GuideBars";
 import { GuideEditor } from "./GuideEditor";
 import { useBudgetSettings, useUpdateBudgetSettings } from "./hooks";
 
-const MODES: { mode: BudgetMode; name: string; text: string }[] = [
-  { mode: "LIGHT", name: "Ligero", text: "Sin presupuesto: anotás y ves cuánto te queda." },
-  { mode: "GUIDED", name: "Guía", text: "Tus ingresos en tres partes: necesidades, gustos y ahorro." },
-  { mode: "DETAILED", name: "Detallado", text: "Un tope para cada categoría que quieras cuidar." },
+const MODES: { value: BudgetMode; label: string; text: string }[] = [
+  {
+    value: "LIGHT",
+    label: "Ligero",
+    text: "Sin presupuesto: anotás y ves cuánto te queda. Guía reparte tus ingresos en necesidades, gustos y ahorro; Detallado le pone un tope a cada categoría.",
+  },
+  { value: "GUIDED", label: "Guía", text: "Tus ingresos de este mes, repartidos en tres partes." },
+  { value: "DETAILED", label: "Detallado", text: "Un tope por mes para cada categoría que quieras cuidar." },
 ];
 
 /** Presupuesto: elegir el modo y seguirlo durante el mes. */
@@ -43,31 +47,18 @@ export function BudgetPage() {
           <LoadError onRetry={() => void settings.refetch()}>{errorMessage(settings.error, "No pudimos cargar tu presupuesto.")}</LoadError>
         ) : (
           <>
-            <fieldset className="min-w-0">
-              <legend className="mb-2 font-display text-lg font-extrabold text-ink">¿Cómo te querés organizar?</legend>
-              <div className="flex flex-col gap-2.5">
-                {MODES.map(({ mode, name, text }) => {
-                  const active = settings.data.mode === mode;
-                  return (
-                    <label
-                      key={mode}
-                      className={`flex min-h-[60px] cursor-pointer flex-col justify-center rounded-button border-pop border-outline px-4 py-2.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-purple ${active ? "bg-brand-pink text-on-pink" : "bg-surface text-ink"}`}
-                    >
-                      <input
-                        type="radio"
-                        name="budget-mode"
-                        value={mode}
-                        checked={active}
-                        onChange={() => update.mutate({ mode })}
-                        className="sr-only"
-                      />
-                      <span className="font-display text-base font-extrabold leading-tight">{name}</span>
-                      <span className={`text-sm ${active ? "font-semibold" : "text-muted"}`}>{text}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <div className="flex flex-col gap-2.5">
+              <SegmentedChoice<BudgetMode>
+                name="budget-mode"
+                legend="¿Cómo te querés organizar?"
+                value={settings.data.mode}
+                onChange={(mode) => update.mutate({ mode })}
+                options={MODES}
+              />
+              <p aria-live="polite" className="text-sm text-muted">
+                {MODES.find(({ value }) => value === settings.data.mode)?.text}
+              </p>
+            </div>
             {update.error ? <ErrorText>{errorMessage(update.error, "No se pudo cambiar el modo.")}</ErrorText> : null}
 
             {settings.data.mode === "DETAILED" ? <CapsSection month={summary.data} currency={user.currencyCode} /> : null}

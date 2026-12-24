@@ -2,9 +2,7 @@ import type { SavingsGoalView } from "@finwish/shared-types";
 import { APP_URLS } from "@finwish/account";
 import { Chip, formatMoney, SegmentedProgress } from "@finwish/ui";
 import { goalPercent } from "./goals";
-
-const card = "flex flex-col gap-2.5 rounded-card border-pop border-outline bg-surface p-3.5 shadow-pop";
-const link = "-my-2 inline-flex min-h-touch items-center self-start text-sm font-bold text-brand-link";
+import { Section, sectionCard } from "./Section";
 
 /** Nombre, avance y cuánto falta. Se usa en Inicio y al sumar un gasto evitado. */
 export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; currency: string }) {
@@ -34,19 +32,18 @@ export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; curren
 
 /** La meta más cerca de cumplirse. Sin metas, cuenta dónde se crean. */
 export function NearestGoalCard({ goal, currency }: { goal: SavingsGoalView | undefined; currency: string }) {
+  if (!goal) {
+    return (
+      <Section title="Ponele una meta a tu ahorro" link={{ to: APP_URLS.wishlist, label: "Wishlist" }}>
+        <p className="text-sm text-muted">Creala en un deseo de tu Wishlist y acá vas a ver cuánto te falta.</p>
+      </Section>
+    );
+  }
   return (
-    <section aria-label="Tu meta más cercana" className={card}>
-      {goal ? (
+    <Section title="Tu meta más cercana" link={{ to: APP_URLS.wishlist, label: "Wishlist" }}>
+      <div className={`flex flex-col gap-2.5 ${sectionCard}`}>
         <GoalProgress goal={goal} currency={currency} />
-      ) : (
-        <>
-          <h3 className="font-display text-[17px] font-extrabold leading-tight text-ink">Ponele una meta a tu ahorro</h3>
-          <p className="text-sm text-muted">Creala en un deseo de tu Wishlist y acá vas a ver cuánto te falta.</p>
-        </>
-      )}
-      <a href={APP_URLS.wishlist} className={link}>
-        {goal ? "Ver en Wishlist" : "Ir a Wishlist"}
-      </a>
-    </section>
+      </div>
+    </Section>
   );
 }

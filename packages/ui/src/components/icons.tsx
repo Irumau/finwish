@@ -101,3 +101,8 @@ export const SearchIcon = (p: IconProps) => (
     <path d="M15.5 15.5L21 21" />
   </StrokeIcon>
 );
+export const CloseIcon = (p: IconProps) => (
+  <StrokeIcon {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </StrokeIcon>
+);
