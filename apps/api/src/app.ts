@@ -29,6 +29,7 @@ import priceHistoryRoutes from "./modules/wishlist/price-history.routes";
 import productImageRoutes from "./modules/wishlist/product-image.routes";
 import wishlistManualRoutes from "./modules/wishlist/wishlist-manual.routes";
 import currencyRoutes from "./modules/currency/currency.routes";
+import webRoutes from "./modules/web/web.routes";
 
 /**
  * buildApp() crea y configura la app SIN ponerla a escuchar en un puerto.
@@ -90,6 +91,10 @@ export function buildApp() {
   timeWindow: "1 minute",
   redis,                 // tu cliente ioredis: el contador queda en Redis
   skipOnError: true,     // si Redis cae, la API sigue atendiendo
+  keyGenerator: (request) => {
+    const header = env.CLIENT_IP_HEADER ? request.headers[env.CLIENT_IP_HEADER] : undefined;
+    return typeof header === "string" && header ? header : request.ip;
+  },
 });
 
   // register(plugin, opciones): monta un plugin. Con `prefix`, todas sus rutas
@@ -110,6 +115,7 @@ export function buildApp() {
   app.register(productImageRoutes, { prefix });
   app.register(wishlistManualRoutes, { prefix });
   app.register(currencyRoutes, { prefix });
+  if (env.WEB_DIST) app.register(webRoutes, { dist: env.WEB_DIST });
 
 
   // Plugins base: deben registrarse ANTES que las rutas que los usan.

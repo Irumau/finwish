@@ -1,11 +1,12 @@
 import { createApiClient } from "@finwish/api-client";
+import { absolute } from "./apps";
 import { useAuth } from "./store";
 
 /**
  * Única instancia del cliente del API para toda la app.
  * Se conecta con el store: lee el token de ahí y, si el refresh falla, cierra la sesión.
  */
-export const API_BASE_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:3000/api/v1";
+export const API_BASE_URL: string = absolute(import.meta.env.VITE_API_URL ?? "http://localhost:3000/api/v1");
 
 /** El id de usuario que trae el access token. Solo para comparar: quien lo valida es el servidor. */
 function subjectOf(token: string): string | null {

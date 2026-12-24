@@ -35,6 +35,8 @@ export const env = {
   // Tareas programadas (formato cron de 5 campos, en la zona horaria SCHEDULE_TZ).
   SCHEDULE_TZ: process.env.SCHEDULE_TZ ?? "America/Argentina/Buenos_Aires",
   PRICE_CHECK_CRON: process.env.PRICE_CHECK_CRON ?? "0 6 * * *", // revisión diaria de precios
+  // Revisar los precios al arrancar si hoy todavía no se hizo: para alojamientos donde el worker se duerme a la hora del cron.
+  PRICE_CHECK_ON_BOOT: flag(process.env.PRICE_CHECK_ON_BOOT),
   FX_SYNC_CRON: process.env.FX_SYNC_CRON ?? "0 */6 * * *", // tasas de cambio cada 6 horas
   RECURRING_CRON: process.env.RECURRING_CRON ?? "2 * * * *", // cada hora: el día empieza a distinta hora según la persona
   // Los re-chequeos se reparten al azar en esta ventana para no golpear una tienda de golpe.
@@ -68,6 +70,8 @@ export const env = {
   SMTP_USER: process.env.SMTP_USER ?? "",
   SMTP_PASS: process.env.SMTP_PASS ?? "",
   MAIL_FROM: process.env.MAIL_FROM ?? "FinWish <no-reply@finwish.local>",
+  // Alternativa a SMTP para alojamientos que bloquean sus puertos (Render gratis). Con clave, se usa esta y no SMTP.
+  BREVO_API_KEY: (process.env.BREVO_API_KEY ?? "").trim(),
   // Dirección pública de la web (botón "Abrir FinWish" de los correos).
   WEB_URL: process.env.WEB_URL ?? "http://localhost:5174",
   SCRAPER_ALLOW_PRIVATE_HOSTS: !isProduction && flag(process.env.SCRAPER_ALLOW_PRIVATE_HOSTS),

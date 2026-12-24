@@ -1,0 +1,60 @@
+# Entorno de pruebas gratis en Render (ver claude/deploy-render.md en el proyecto).
+# Base de datos: Neon. Correos: API de Brevo. Las claves se cargan en el panel de Render, nunca acá: el repo es público.
+services:
+  - type: web
+    name: finwish
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build:deploy
+    startCommand: node deploy/start.mjs
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: finwish-redis
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # Se piden al crear el servicio
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: BRIGHTDATA_API_KEY
+        sync: false
+      - key: BRIGHTDATA_SERP_ZONE
+        sync: false
+      - key: BRIGHTDATA_UNLOCKER_ZONE
+        sync: false
+      - key: SCRAPERAPI_KEY
+        sync: false
+      # Render pone acá la IP real de cada persona
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      # Ajustes para un servicio chico que se duerme
+      - key: LEVEL2_PLAYWRIGHT
+        value: "false"
+      - key: SCRAPER_CONCURRENCY
+        value: "2"
+      - key: PRICE_CHECK_ON_BOOT
+        value: "true"
+      - key: PRICE_CHECK_SPREAD_MINUTES
+        value: "5"
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=192"
+
+  - type: keyvalue
+    name: finwish-redis
+    plan: free
+    region: virginia
+    ipAllowList: [] # solo desde este servicio, no desde internet
+    maxmemoryPolicy: noeviction # las colas no toleran que se borren claves

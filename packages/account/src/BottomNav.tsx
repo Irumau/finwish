@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { APP_URLS, useAppName, type AppName } from "./apps";
+import { appHref, useAppName, type AppName } from "./apps";
 
 /**
  * Navegación inferior, la misma en las dos apps (mobile first; en pantallas anchas es una barra flotante centrada).
@@ -71,7 +71,7 @@ export function BottomNav() {
     >
       {ITEMS.map((item) =>
         item.app && item.app !== app ? (
-          <a key={item.label} href={new URL(item.to, APP_URLS[item.app]).href} className={look(false)}>
+          <a key={item.label} href={appHref(item.app, item.to)} className={look(false)}>
             {item.icon}
             {item.label}
           </a>

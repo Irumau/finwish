@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import nodemailer from "nodemailer";
 import type { EmailJobData } from "@finwish/shared-types";
 import { env } from "../config/env";
+import { sendWithBrevo } from "./brevo";
 import { LOGO_CID, renderEmail } from "./templates";
 
 const LOGO_PATH = fileURLToPath(new URL("./assets/logo-isotipo.png", import.meta.url));
@@ -21,6 +22,14 @@ export function maskEmail(address: string): string {
 }
 
 export async function sendEmail(data: EmailJobData): Promise<void> {
+  if (env.BREVO_API_KEY) {
+    // Su API no admite imágenes incrustadas: el logo se toma de la web
+    const { subject, html, text } = renderEmail(data, { webUrl: env.WEB_URL, logoSrc: `${env.WEB_URL.replace(/\/$/, "")}/icons/icon-192.png` });
+    await sendWithBrevo({ from: env.MAIL_FROM, to: data.to, subject, html, text }, env.BREVO_API_KEY);
+    console.log(`[email] ${data.type} enviado a ${maskEmail(data.to)}`);
+    return;
+  }
+
   const hasLogo = existsSync(LOGO_PATH);
   const { subject, html, text } = renderEmail(data, {
     webUrl: env.WEB_URL,

@@ -13,6 +13,7 @@
     "dev:api": "turbo run dev --filter=@finwish/api",
     "dev:worker": "turbo run dev --filter=@finwish/worker",
     "build": "turbo run build",
+    "build:deploy": "node deploy/build.mjs",
     "typecheck": "turbo run typecheck",
     "db:generate": "pnpm --filter @finwish/database db:generate",
     "db:migrate": "pnpm --filter @finwish/database db:migrate",

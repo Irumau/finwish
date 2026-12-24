@@ -4,6 +4,7 @@ node_modules/
 
 # --- Salidas de compilación y caché ---
 dist/
+deploy/web/
 build/
 out/
 .turbo/

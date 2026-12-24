@@ -29,6 +29,14 @@ const schema = z.object({
     .string()
     .default('')
     .transform((v) => v.trim()),
+  // Carpeta con las webs ya compiladas, para servirlas desde la misma dirección que la API (deploy/). Vacío = solo API.
+  WEB_DIST: z.string().default(''),
+  // Encabezado donde el proxy de la nube pone la IP real de cada persona. Sin él, el límite de pedidos las contaría a
+  // todas como una sola. Definirlo SOLO detrás de un proxy que lo sobrescriba: si no, cualquiera podría inventarlo.
+  CLIENT_IP_HEADER: z
+    .string()
+    .default('')
+    .transform((v) => v.trim().toLowerCase()),
   // "http://a,http://b" -> ['http://a', 'http://b']
   WEB_ORIGINS: z
     .string()

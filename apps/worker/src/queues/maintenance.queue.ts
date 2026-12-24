@@ -38,6 +38,12 @@ export async function registerSchedulers() {
   // Al arrancar, ponerse al día con lo que venció mientras el worker estaba apagado
   await maintenanceQueue.add("recurring-records", {}, { attempts: 2, backoff: { type: "exponential", delay: 60_000 } });
 
+  // Una vez por día (UTC), aunque se reinicie muchas veces; los re-chequeos además llevan la fecha en su id
+  if (env.PRICE_CHECK_ON_BOOT) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (await redis.set(`price-check:boot:${today}`, "1", "EX", 86_400, "NX")) await maintenanceQueue.add("price-check", {}, { attempts: 2 });
+  }
+
   // Primer arranque (o Redis vacío): no esperar hasta 6 horas para tener tasas.
   if (!(await redis.exists("fx:usd:last"))) {
     await maintenanceQueue.add("fx-sync", {}, { jobId: "fx-sync-boot", attempts: 3, backoff: { type: "exponential", delay: 60_000 } });

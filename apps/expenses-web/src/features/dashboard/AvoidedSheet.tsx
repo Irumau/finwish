@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { createContributionSchema, goalForecast, parseAmount, type SavingsGoalView } from "@finwish/shared-types";
-import { APP_URLS } from "@finwish/account";
+import { appHref } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
 import { Button, ErrorText, Field, FormActions, formatMoney, LoadError, Sheet, TextInput } from "@finwish/ui";
 import { GoalProgress } from "./GoalCard";
@@ -38,7 +38,7 @@ export function AvoidedSheet({ currency, onClose }: { currency: string; onClose:
         <>
           <p className="text-muted">Todavía no tenés una meta en curso. Creala en un deseo de tu Wishlist y volvé a sumar lo que evitaste.</p>
           <a
-            href={APP_URLS.wishlist}
+            href={appHref("wishlist")}
             className="inline-flex min-h-touch items-center justify-center rounded-button border-pop border-outline bg-brand-pink px-4 font-bold text-on-pink shadow-pop-sm"
           >
             Ir a Wishlist

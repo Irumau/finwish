@@ -1,5 +1,5 @@
 import { goalForecast, type SavingsGoalView } from "@finwish/shared-types";
-import { APP_URLS } from "@finwish/account";
+import { appHref } from "@finwish/account";
 import { Chip, formatMoney, SegmentedProgress } from "@finwish/ui";
 import { goalPercent } from "./goals";
 import { Section, sectionCard } from "./Section";
@@ -36,13 +36,13 @@ export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; curren
 export function NearestGoalCard({ goal, currency }: { goal: SavingsGoalView | undefined; currency: string }) {
   if (!goal) {
     return (
-      <Section title="Ponele una meta a tu ahorro" link={{ to: APP_URLS.wishlist, label: "Wishlist" }}>
+      <Section title="Ponele una meta a tu ahorro" link={{ to: appHref("wishlist"), label: "Wishlist" }}>
         <p className="text-sm text-muted">Creala en un deseo de tu Wishlist y acá vas a ver cuánto te falta.</p>
       </Section>
     );
   }
   return (
-    <Section title="Tu meta más cercana" link={{ to: APP_URLS.wishlist, label: "Wishlist" }}>
+    <Section title="Tu meta más cercana" link={{ to: appHref("wishlist"), label: "Wishlist" }}>
       <div className={`flex flex-col gap-2.5 ${sectionCard}`}>
         <GoalProgress goal={goal} currency={currency} />
       </div>
