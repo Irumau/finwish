@@ -1,16 +1,22 @@
-// Se importa ANTES que nada: apunta la base a producción. Solo toma DATABASE_URL de .env.production; el resto de la
-// configuración no hace falta acá. Nunca imprime la dirección: lleva la contraseña.
-import { readFileSync } from "node:fs";
+// Se importa ANTES que nada: apunta la base a producción. De .env.production toma DATABASE_URL y HELPER_TOPIC;
+// el resto de la configuración no hace falta acá. Nunca imprime la dirección: lleva la contraseña.
+import { appendFileSync, readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { parseEnv } from "node:util";
+import { isTopic } from "./wake";
 
-function productionDatabase(): string {
-  let text: string;
+const FILE = "../../.env.production"; // relativa a apps/worker, donde corre el comando
+
+function readFile(): Record<string, string | undefined> {
   try {
-    text = readFileSync("../../.env.production", "utf8"); // relativa a apps/worker, donde corre el comando
+    return parseEnv(readFileSync(FILE, "utf8").replace(/^\uFEFF/, "")); // el Bloc de notas puede agregar esa marca
   } catch {
     throw new Error("Falta el archivo .env.production en la raíz del proyecto, con DATABASE_URL=<la conexión de Neon>");
   }
-  const address = (parseEnv(text.replace(/^\uFEFF/, "")).DATABASE_URL ?? "").trim(); // el Bloc de notas puede agregar esa marca
+}
+
+function productionDatabase(): string {
+  const address = (readFile().DATABASE_URL ?? "").trim();
   let host: string;
   try {
     host = new URL(address).hostname;
@@ -29,4 +35,19 @@ try {
 } catch (error) {
   console.error(`[ayudante] ${(error as Error).message}`);
   process.exit(1);
+}
+
+/** Canal por el que avisa el servidor, o null si todavía no se configuró. */
+export function helperTopic(): string | null {
+  const topic = (readFile().HELPER_TOPIC ?? "").trim();
+  return isTopic(topic) ? topic : null;
+}
+
+/** Crea el canal si no existe y lo guarda en .env.production. */
+export function createTopic(): string {
+  const existing = helperTopic();
+  if (existing) return existing;
+  const topic = `finwish-${randomBytes(20).toString("hex")}`;
+  appendFileSync(FILE, `${/\n$/.test(readFileSync(FILE, "utf8")) ? "" : "\n"}HELPER_TOPIC=${topic}\n`);
+  return topic;
 }

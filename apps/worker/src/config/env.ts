@@ -1,3 +1,5 @@
+import { isTopic } from "../helper/wake";
+
 /**
  * 1) Carga el .env de la raíz del monorepo (si existe). Debe ejecutarse ANTES de importar
  *    cualquier módulo que lea process.env (como la conexión a la base): por eso index.ts
@@ -15,6 +17,11 @@ if (!process.env.DATABASE_URL) {
 
 const isProduction = process.env.NODE_ENV === "production";
 const flag = (value: string | undefined) => value === "true" || value === "1";
+const topic = (value: string | undefined) => {
+  const name = (value ?? "").trim();
+  if (name && !isTopic(name)) console.warn("[worker] HELPER_TOPIC no es válido: se ignora (crealo con `pnpm ayudante --configurar`)");
+  return isTopic(name) ? name : "";
+};
 const positiveInt = (value: string | undefined, fallback: number) => {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : fallback;
@@ -37,6 +44,8 @@ export const env = {
   PRICE_CHECK_CRON: process.env.PRICE_CHECK_CRON ?? "0 6 * * *", // revisión diaria de precios
   // Revisar los precios al arrancar si hoy todavía no se hizo: para alojamientos donde el worker se duerme a la hora del cron.
   PRICE_CHECK_ON_BOOT: flag(process.env.PRICE_CHECK_ON_BOOT),
+  // Canal para despertar al ayudante de la PC (lo crea `pnpm ayudante --configurar`). Vacío = no se usa.
+  HELPER_TOPIC: topic(process.env.HELPER_TOPIC),
   FX_SYNC_CRON: process.env.FX_SYNC_CRON ?? "0 */6 * * *", // tasas de cambio cada 6 horas
   RECURRING_CRON: process.env.RECURRING_CRON ?? "2 * * * *", // cada hora: el día empieza a distinta hora según la persona
   // Los re-chequeos se reparten al azar en esta ventana para no golpear una tienda de golpe.

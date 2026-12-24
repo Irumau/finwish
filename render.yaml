@@ -37,6 +37,8 @@ services:
         sync: false
       - key: SCRAPERAPI_KEY
         sync: false
+      - key: HELPER_TOPIC # lo crea `pnpm ayudante --configurar`
+        sync: false
       # Render pone acá la IP real de cada persona
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip

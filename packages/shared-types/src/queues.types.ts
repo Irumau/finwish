@@ -10,7 +10,8 @@ export const QUEUE_NAMES = {
 } as const;
 
 /** `recheck`: revisión periódica de un producto ya resuelto (nunca lo degrada si la tienda falla). */
-export type UrlScrapeJobData = { productId: string; recheck?: boolean };
+/** `helperCheck`: el producto quedó en manos del ayudante de la PC; ver si lo tomó ("claimed") o si lo terminó ("done"). */
+export type UrlScrapeJobData = { productId: string; recheck?: boolean; helperCheck?: "claimed" | "done" };
 
 /** Buscar ofertas más baratas de un producto (se lanza tras un scrapeo exitoso). */
 export type RelatedProductsJobData = { productId: string; recentlyViewed?: boolean };

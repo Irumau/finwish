@@ -1,5 +1,5 @@
 import type { Job } from "bullmq";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, products, type Product } from "@finwish/database";
 import type { UrlScrapeJobData } from "@finwish/shared-types";
 import { trySendPriceAlerts } from "../alerts/price-alerts";
@@ -10,6 +10,7 @@ import { scrapeCascade } from "../scrapers/cascade";
 import { scrapeLevel1, type ScrapeData } from "../scrapers/level1-http.scraper";
 import { scrapeLevel2, type Need } from "../scrapers/level2";
 import { level2Slots } from "../scrapers/level2-slots";
+import { canHandOver, checkHelper, handOver } from "./helper-handover";
 import { saveFirstRead, saveRecheck } from "./save-product";
 
 /**
@@ -33,10 +34,12 @@ function scrapeWithLevels(url: string, need: Need, isLastAttempt: boolean) {
  * Procesa un trabajo de url-scrape-queue: pide la página del producto, extrae sus datos
  * y los guarda. Errores transitorios (red, 5xx, 429) se relanzan para que BullMQ reintente
  * con backoff; los permanentes (404, 403, bloqueado, no es HTML) se resuelven sin reintentar.
- * Todo fallo definitivo deja el producto en NEEDS_MANUAL_INPUT (nivel 3 del TRD).
- * Nivel 2 (Playwright) queda para más adelante.
+ * Ante un fallo definitivo se le pasa el producto al ayudante de la PC, si está configurado; si no,
+ * queda en NEEDS_MANUAL_INPUT (nivel 3 del TRD).
  */
 export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
+  if (job.data.helperCheck) return checkHelper(job.data.productId, job.data.helperCheck);
+
   const [product] = await db
     .select()
     .from(products)
@@ -60,12 +63,17 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
     if (transient && !isLastAttempt) throw error; // BullMQ reintenta con backoff
 
     const reason = error instanceof Error ? error.message : String(error);
+    if (product.currentPrice === null && canHandOver(product.url) && (await handOver(product.id))) {
+      console.log(`[scrape] ${product.url} -> al ayudante (${reason})`);
+      return { status: "PENDING", reason };
+    }
     await markNeedsManualInput(product.id, product.currentPrice !== null);
     console.warn(`[scrape] ${product.url} -> NEEDS_MANUAL_INPUT (${reason})`);
     return { status: "NEEDS_MANUAL_INPUT", reason };
   }
 
-  const status = await saveFirstRead(product.id, data);
+  let status = await saveFirstRead(product.id, data, { keepWaiting: canHandOver(product.url) });
+  if (status === "PENDING" && !(await handOver(product.id))) status = await saveFirstRead(product.id, data);
   const { price, currency } = data;
   const hasPrice = price !== undefined && currency !== undefined;
 
@@ -140,5 +148,5 @@ async function markNeedsManualInput(productId: string, hadPrice: boolean) {
   await db
     .update(products)
     .set({ scrapeStatus: "NEEDS_MANUAL_INPUT", lastScrapedAt: now, updatedAt: now })
-    .where(eq(products.id, productId));
+    .where(and(eq(products.id, productId), ne(products.scrapeStatus, "COMPLETED")));
 }

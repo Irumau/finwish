@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { db, products, productPriceHistory, type Product } from "@finwish/database";
 import { isComplete, type ScrapeData } from "../scrapers/level1-http.scraper";
 import { planPriceUpdate } from "../scrapers/price-update";
@@ -6,16 +6,19 @@ import { planPriceUpdate } from "../scrapers/price-update";
 // Guardado de lo leído en una tienda. Lo comparten el worker y el ayudante de la PC (src/helper), así que acá
 // no se usa Redis: el ayudante solo llega a la base.
 
-/** Primera lectura de un producto. Devuelve cómo quedó, o null si mientras tanto otro proceso ya lo había resuelto. */
+/**
+ * Primera lectura de un producto. Devuelve cómo quedó, o null si mientras tanto otro proceso ya lo había resuelto.
+ * `keepWaiting`: si faltan datos, el producto sigue "leyendo" en vez de pasar a completarse a mano.
+ */
 export async function saveFirstRead(
   productId: string,
   data: ScrapeData,
-  options: { onlyIfStatus?: "NEEDS_MANUAL_INPUT" } = {},
-): Promise<"COMPLETED" | "NEEDS_MANUAL_INPUT" | null> {
+  options: { keepWaiting?: boolean } = {},
+): Promise<"COMPLETED" | "NEEDS_MANUAL_INPUT" | "PENDING" | null> {
   const now = new Date();
   const { title, imageUrl, storeName, price, currency, gtin, model } = data;
   const hasPrice = price !== undefined && currency !== undefined;
-  const status = isComplete(data) ? "COMPLETED" : "NEEDS_MANUAL_INPUT";
+  const status = isComplete(data) ? "COMPLETED" : options.keepWaiting ? "PENDING" : "NEEDS_MANUAL_INPUT";
 
   const saved = await db
     .update(products)
@@ -28,10 +31,11 @@ export async function saveFirstRead(
       ...(model !== undefined && { model }),
       ...(hasPrice && { currentPrice: price.toFixed(2), currency }),
       scrapeStatus: status,
-      lastScrapedAt: now,
+      lastScrapedAt: status === "PENDING" ? null : now,
       updatedAt: now,
     })
-    .where(and(eq(products.id, productId), options.onlyIfStatus ? eq(products.scrapeStatus, options.onlyIfStatus) : undefined))
+    // El servidor y el ayudante de la PC pueden leerlo a la vez: el que llega segundo no pisa lo que ya está completo
+    .where(and(eq(products.id, productId), ne(products.scrapeStatus, "COMPLETED")))
     .returning({ id: products.id });
   if (saved.length === 0) return null;
 
