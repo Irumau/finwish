@@ -8,13 +8,14 @@ const SERVER = "https://ntfy.sh";
 /** El nombre viaja en la dirección: solo letras, números, "-" y "_", y largo, para que no se pueda adivinar. */
 export const isTopic = (value: string) => /^[A-Za-z0-9_-]{24,64}$/.test(value);
 
-export async function wakeHelper(topic: string, request: typeof fetch = fetch): Promise<boolean> {
+/** Devuelve null si el aviso salió, o el motivo por el que no (sin el nombre del canal). */
+export async function wakeHelper(topic: string, request: typeof fetch = fetch): Promise<string | null> {
   try {
     const response = await request(`${SERVER}/${topic}`, { method: "POST", body: "1", signal: AbortSignal.timeout(5_000) });
     await response.body?.cancel();
-    return response.ok;
+    return response.ok ? null : `ntfy respondió ${response.status}${response.status === 429 ? " (demasiados avisos desde esta red)" : ""}`;
   } catch {
-    return false;
+    return "no se pudo conectar con ntfy";
   }
 }
 

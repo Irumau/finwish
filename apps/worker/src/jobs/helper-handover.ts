@@ -28,7 +28,9 @@ export async function handOver(productId: string): Promise<boolean> {
     .set({ lastScrapedAt: null, updatedAt: new Date() })
     .where(and(eq(products.id, productId), eq(products.scrapeStatus, "PENDING")));
   await checkLater(productId, "claimed", CLAIM_MS); // antes de avisar: si esto fallara, el producto no queda esperando para siempre
-  return wakeHelper(env.HELPER_TOPIC);
+  const problem = await wakeHelper(env.HELPER_TOPIC);
+  if (problem) console.warn(`[ayudante] no se le pudo avisar: ${problem}`);
+  return problem === null;
 }
 
 export async function checkHelper(productId: string, step: "claimed" | "done") {

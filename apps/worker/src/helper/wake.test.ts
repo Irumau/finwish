@@ -15,10 +15,11 @@ describe("aviso al ayudante", () => {
   it("el mensaje no lleva datos, y si el servicio falla lo dice", async () => {
     let sent: { url: string; body: unknown } | undefined;
     const ok = (async (url: string, init: RequestInit) => { sent = { url, body: init.body }; return new Response("{}"); }) as unknown as typeof fetch;
-    assert.equal(await wakeHelper(TOPIC, ok), true);
+    assert.equal(await wakeHelper(TOPIC, ok), null);
     assert.deepEqual(sent, { url: `https://ntfy.sh/${TOPIC}`, body: "1" });
-    assert.equal(await wakeHelper(TOPIC, (async () => new Response("", { status: 429 })) as typeof fetch), false);
-    assert.equal(await wakeHelper(TOPIC, (async () => { throw new Error("red"); }) as typeof fetch), false);
+    assert.match(String(await wakeHelper(TOPIC, (async () => new Response("", { status: 429 })) as typeof fetch)), /429/);
+    const failed = await wakeHelper(TOPIC, (async () => { throw new Error(`red ${TOPIC}`); }) as typeof fetch);
+    assert.ok(failed && !failed.includes(TOPIC));
   });
   it("despierta con cada mensaje, aunque llegue partido, y al reconectar pide desde el último", async () => {
     const stop = new AbortController();
