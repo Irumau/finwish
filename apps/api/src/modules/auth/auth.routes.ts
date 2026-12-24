@@ -26,7 +26,8 @@ import {
 export default async function authRoutes(app: FastifyInstance) {
   app.post(
     "/auth/register",
-    { config: { rateLimit: { max: 3, timeWindow: "1 minute" } } },
+    // Cada registro manda un correo: por minuto alcanzaría para agotar el cupo diario desde una sola conexión
+    { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
     async (request, reply) => {
       const result = createUserSchema.safeParse(request.body);
       if (!result.success) {

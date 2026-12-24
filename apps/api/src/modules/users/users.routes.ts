@@ -97,7 +97,7 @@ export default async function userRoutes(app: FastifyInstance) {
 
       // El correo todavía NO cambia: primero hay que demostrar que la dirección nueva existe y es suya.
       // null = se pidió otro código hace menos de un minuto: ese sigue sirviendo
-      const code = await issueOtp("change", changeSubject(userId, newEmail));
+      const code = await issueOtp("change", changeSubject(userId, newEmail), userId);
       if (code) {
         await enqueueEmail({
           type: "change-email",

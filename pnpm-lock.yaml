@@ -181,12 +181,15 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  cross-spawn: ^7.1.1
+
 importers:
 
   .:
     devDependencies:
       turbo:
-        specifier: latest
+        specifier: ^2.11.17
         version: 2.11.17
       typescript:
         specifier: ^5.6.0
@@ -195,16 +198,16 @@ importers:
   apps/api:
     dependencies:
       '@fastify/cookie':
-        specifier: latest
+        specifier: ^11.1.6
         version: 11.1.6
       '@fastify/cors':
-        specifier: latest
+        specifier: ^11.4.3
         version: 11.4.3
       '@fastify/jwt':
-        specifier: latest
+        specifier: ^10.2.9
         version: 10.2.9
       '@fastify/rate-limit':
-        specifier: latest
+        specifier: ^11.3.0
         version: 11.3.0
       '@finwish/database':
         specifier: workspace:*
@@ -213,41 +216,41 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared-types
       argon2:
-        specifier: latest
+        specifier: ^0.45.3
         version: 0.45.3
       bullmq:
-        specifier: latest
+        specifier: ^6.7.16
         version: 6.7.16(ioredis@6.2.0)(pg@8.23.1)
       drizzle-orm:
-        specifier: latest
+        specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
       fastify:
-        specifier: latest
+        specifier: ^5.12.10
         version: 5.12.10
       google-auth-library:
-        specifier: latest
+        specifier: ^11.4.1
         version: 11.4.1
       ioredis:
-        specifier: latest
+        specifier: ^6.2.0
         version: 6.2.0
       pg:
-        specifier: latest
+        specifier: ^8.23.1
         version: 8.23.1
       zod:
-        specifier: latest
+        specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
       '@types/node':
-        specifier: latest
+        specifier: ^26.6.12
         version: 26.6.12
       '@types/pg':
-        specifier: latest
+        specifier: ^8.23.1
         version: 8.23.1
       tsup:
-        specifier: latest
+        specifier: ^9.0.0
         version: 9.0.0(jiti@1.21.7)(postcss@8.5.35)(tsx@4.23.16)(typescript@5.9.3)
       tsx:
-        specifier: latest
+        specifier: ^4.23.16
         version: 4.23.16
       typescript:
         specifier: ^5.6.0
@@ -277,26 +280,26 @@ importers:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
       react-router-dom:
-        specifier: latest
+        specifier: ^7.18.8
         version: 7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zustand:
-        specifier: latest
+        specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
     devDependencies:
       '@types/react':
-        specifier: latest
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: latest
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
-        specifier: latest
+        specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@1.21.7)(tsx@4.23.16))
       autoprefixer:
-        specifier: latest
+        specifier: ^10.7.1
         version: 10.7.1(postcss@8.5.35)
       postcss:
-        specifier: latest
+        specifier: ^8.5.35
         version: 8.5.35
       tailwindcss:
         specifier: ^3.4.0
@@ -305,7 +308,7 @@ importers:
         specifier: ^5.6.0
         version: 5.9.3
       vite:
-        specifier: latest
+        specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@1.21.7)(tsx@4.23.16)
 
   apps/wishlist-web:
@@ -332,26 +335,26 @@ importers:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
       react-router-dom:
-        specifier: latest
+        specifier: ^7.18.8
         version: 7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zustand:
-        specifier: latest
+        specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
     devDependencies:
       '@types/react':
-        specifier: latest
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: latest
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
-        specifier: latest
+        specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@1.21.7)(tsx@4.23.16))
       autoprefixer:
-        specifier: latest
+        specifier: ^10.7.1
         version: 10.7.1(postcss@8.5.35)
       postcss:
-        specifier: latest
+        specifier: ^8.5.35
         version: 8.5.35
       tailwindcss:
         specifier: ^3.4.0
@@ -360,7 +363,7 @@ importers:
         specifier: ^5.6.0
         version: 5.9.3
       vite:
-        specifier: latest
+        specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@1.21.7)(tsx@4.23.16)
 
   apps/worker:
@@ -372,44 +375,44 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared-types
       axios:
-        specifier: latest
+        specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3)
       bullmq:
-        specifier: latest
+        specifier: ^6.7.16
         version: 6.7.16(ioredis@6.2.0)(pg@8.23.1)
       cheerio:
-        specifier: latest
+        specifier: ^1.2.0
         version: 1.2.0
       drizzle-orm:
-        specifier: latest
+        specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
       ioredis:
-        specifier: latest
+        specifier: ^6.2.0
         version: 6.2.0
       nodemailer:
-        specifier: latest
+        specifier: ^10.6.7
         version: 10.6.7
       pg:
-        specifier: latest
+        specifier: ^8.23.1
         version: 8.23.1
       playwright:
         specifier: 1.66.0
         version: 1.66.0
     devDependencies:
       '@types/node':
-        specifier: latest
+        specifier: ^26.6.12
         version: 26.6.12
       '@types/nodemailer':
-        specifier: latest
+        specifier: ^8.0.2
         version: 8.0.2
       '@types/pg':
-        specifier: latest
+        specifier: ^8.23.1
         version: 8.23.1
       tsup:
-        specifier: latest
+        specifier: ^9.0.0
         version: 9.0.0(jiti@1.21.7)(postcss@8.5.35)(tsx@4.23.16)(typescript@5.9.3)
       tsx:
-        specifier: latest
+        specifier: ^4.23.16
         version: 4.23.16
       typescript:
         specifier: ^5.6.0
@@ -431,10 +434,10 @@ importers:
         specifier: ^5.0.0
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       '@types/react':
-        specifier: latest
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: latest
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       react:
         specifier: ^19.0.0
@@ -443,16 +446,16 @@ importers:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
       react-router-dom:
-        specifier: latest
+        specifier: ^7.18.8
         version: 7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: ^5.6.0
         version: 5.9.3
       vite:
-        specifier: latest
+        specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@1.21.7)(tsx@4.23.16)
       zustand:
-        specifier: latest
+        specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
 
   packages/api-client:
@@ -471,23 +474,23 @@ importers:
   packages/database:
     dependencies:
       drizzle-orm:
-        specifier: latest
+        specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
       pg:
-        specifier: latest
+        specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
       '@types/node':
-        specifier: latest
+        specifier: ^26.6.12
         version: 26.6.12
       '@types/pg':
-        specifier: latest
+        specifier: ^8.23.1
         version: 8.23.1
       drizzle-kit:
-        specifier: latest
+        specifier: ^0.31.11
         version: 0.31.11
       tsx:
-        specifier: latest
+        specifier: ^4.23.16
         version: 4.23.16
       typescript:
         specifier: ^5.6.0
@@ -506,10 +509,10 @@ importers:
   packages/ui:
     devDependencies:
       '@types/react':
-        specifier: latest
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: latest
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       react:
         specifier: ^19.0.0
@@ -1604,8 +1607,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   css-select@5.2.2:
@@ -3479,9 +3482,9 @@ snapshots:
   cross-env@10.1.0:
     dependencies:
       '@epic-web/invariant': 1.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0

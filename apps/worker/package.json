@@ -19,21 +19,21 @@
   "dependencies": {
     "@finwish/database": "workspace:*",
     "@finwish/shared-types": "workspace:*",
-    "axios": "latest",
-    "bullmq": "latest",
-    "cheerio": "latest",
-    "drizzle-orm": "latest",
-    "ioredis": "latest",
-    "nodemailer": "latest",
-    "pg": "latest",
+    "axios": "^1.22.0",
+    "bullmq": "^6.7.16",
+    "cheerio": "^1.2.0",
+    "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.2.0",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1",
     "playwright": "1.66.0"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "@types/nodemailer": "latest",
-    "@types/pg": "latest",
-    "tsup": "latest",
-    "tsx": "latest",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.6.0"
   }
 }

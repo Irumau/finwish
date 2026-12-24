@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, productPriceHistory, products, relatedOffers, savingsGoals, users, wishlistItems } from "@finwish/database";
 import { adoptOfferSchema, idParamSchema } from "@finwish/shared-types";
 import { authenticate } from "../auth/authenticate";
+import { PRODUCTS_PER_DAY, TOO_MANY_PRODUCTS, withinDailyLimit } from "../../lib/daily-limit";
 import { getRatesSafe } from "../currency/currency.service";
 import { convertCents } from "../currency/convert";
 import { fromCents, toCents } from "../../lib/money";
@@ -47,6 +48,8 @@ export default async function wishlistAdoptRoutes(app: FastifyInstance) {
         .innerJoin(users, eq(users.id, wishlistItems.userId))
         .where(and(eq(wishlistItems.id, params.data.id), eq(wishlistItems.userId, userId)));
       if (!origin) return reply.code(404).send({ message: "Ítem no encontrado" });
+
+      if (!(await withinDailyLimit("products", userId, PRODUCTS_PER_DAY))) return reply.code(429).send(TOO_MANY_PRODUCTS);
 
       if (mode === "replace" && origin.item.status !== "SAVING") {
         return reply.code(409).send({ message: "Solo se puede reemplazar un deseo que sigue en curso" });

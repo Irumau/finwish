@@ -61,8 +61,7 @@ const BLOCKED_V4: Array<[string, number]> = [
   ["240.0.0.0", 4], // reservada
 ];
 const BLOCKED_V6: Array<[string, number]> = [
-  ["::", 128], // sin especificar
-  ["::1", 128], // loopback
+  ["::", 96], // sin especificar, loopback (::1) y la forma vieja de esconder una IPv4 (::127.0.0.1)
   ["fc00::", 7], // única local
   ["fe80::", 10], // link-local
   ["ff00::", 8], // multicast

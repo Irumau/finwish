@@ -175,8 +175,21 @@ function renderPriceAlert(
   };
 }
 
+/**
+ * El nombre lo escribe quien se registra, y puede poner el correo de otra persona: sin esto, un "nombre" con una
+ * dirección web le llegaría como enlace, dentro de un correo legítimo de FinWish.
+ */
+export const safeName = (raw: string) =>
+  raw
+    .replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, " ")
+    .replace(/\.(?=\S)/g, ". ") // "algo.com" deja de ser un enlace
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
+
 /** Arma asunto, HTML y texto plano del correo. Es una función pura: no envía nada. */
-export function renderEmail(data: EmailJobData, options: RenderOptions): RenderedEmail {
+export function renderEmail(input: EmailJobData, options: RenderOptions): RenderedEmail {
+  const data: EmailJobData = { ...input, firstName: safeName(input.firstName) };
   const name = escapeHtml(data.firstName.trim() || "hola");
 
   if (data.type === "verify-email") {

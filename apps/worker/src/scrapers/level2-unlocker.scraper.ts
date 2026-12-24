@@ -1,4 +1,5 @@
 import { FetchError, assertPublicUrl } from "../lib/safe-fetch";
+import { withTimeLimit } from "../lib/time-limit";
 import { looksBlocked } from "./blocked-page";
 import type { ScrapeData } from "./level1-http.scraper";
 import type { Level2Scraper } from "./level2";
@@ -47,6 +48,6 @@ export class BrightDataUnlockerScraper implements Level2Scraper {
       // El servicio respondió: ese pedido ya cuenta como gastado
       throw Object.assign(new FetchError("El desbloqueo devolvió una página de bloqueo", "http", 403), { billed: true });
     }
-    return parseProductPage(html, url);
+    return withTimeLimit(() => parseProductPage(html, url));
   }
 }

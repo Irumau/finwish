@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { OAuth2Client } from "google-auth-library";
 import { db, users } from "@finwish/database";
-import { eq, or } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import { googleLoginSchema } from "@finwish/shared-types";
 import { env } from "../../config/env";
 import { isUniqueViolation } from "../../lib/db-errors";
@@ -45,6 +45,8 @@ export default async function googleAuthRoutes(app: FastifyInstance) {
         .select()
         .from(users)
         .where(or(eq(users.googleSub, profile.sub), eq(users.email, profile.email)))
+        // Quien cambió su correo puede dejar dos filas posibles: manda la que ya está vinculada a esta cuenta de Google
+        .orderBy(desc(sql`coalesce(${users.googleSub} = ${profile.sub}, false)`))
         .limit(1);
 
       let user = existing;

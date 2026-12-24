@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LOGO_CID, escapeHtml, renderEmail } from "./templates";
+import { LOGO_CID, escapeHtml, renderEmail, safeName } from "./templates";
 
 const opts = { webUrl: "http://localhost:5174", logoSrc: `cid:${LOGO_CID}` };
 const verify = { type: "verify-email", to: "a@b.com", firstName: "Mauricio", code: "042917", expiresInMinutes: 15 } as const;
@@ -58,7 +58,13 @@ describe("renderEmail", () => {
   it("escapa HTML en el nombre (no se puede inyectar marcado)", () => {
     const mail = renderEmail({ ...verify, firstName: '<script>alert("x")</script>' }, opts);
     assert.ok(!mail.html.includes("<script>"));
-    assert.ok(mail.html.includes("&lt;script&gt;"));
+    assert.ok(!mail.html.includes("&lt;script&gt;")); // ni siquiera como texto
+  });
+
+  it("un nombre con una dirección web no llega como enlace, y uno normal queda igual", () => {
+    const mail = renderEmail({ ...verify, firstName: "Ganaste! entrá a https://premio.com/x ya mismo que se termina" }, opts);
+    for (const body of [mail.html, mail.text]) assert.ok(!body.includes("premio.com") && !body.includes("https://premio"));
+    for (const name of ["María José", "O'Connor", "Ana-Lía", "Núñez Jr."]) assert.equal(safeName(name), name);
   });
 
   it("escapeHtml cubre los 5 caracteres especiales", () => {

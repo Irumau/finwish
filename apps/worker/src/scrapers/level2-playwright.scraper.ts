@@ -1,6 +1,7 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { FetchError, assertPublicUrl } from "../lib/safe-fetch";
 import { Semaphore } from "../lib/semaphore";
+import { withTimeLimit } from "../lib/time-limit";
 import { looksBlocked } from "./blocked-page";
 import type { ScrapeData } from "./level1-http.scraper";
 import type { Level2Scraper } from "./level2";
@@ -133,7 +134,7 @@ export class PlaywrightScraper implements Level2Scraper {
   async scrape(url: string, signal: AbortSignal): Promise<ScrapeData> {
     const { html, finalUrl, status, text } = await this.renderHtml(url, signal);
     if (looksBlocked(html, status, text, finalUrl)) throw new FetchError("La tienda bloqueó el navegador (captcha o acceso denegado)", "http", 403);
-    return parseProductPage(html, finalUrl);
+    return withTimeLimit(() => parseProductPage(html, finalUrl));
   }
 
   async close() {

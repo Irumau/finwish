@@ -14,6 +14,7 @@ import { findItemView, findOwnGoal, getUserCurrency, itemsQuery } from "./wishli
 import { toWishlistItemView } from "./wishlist.mapper";
 import { enqueueUrlScrape } from "../../queues/url-scrape.queue";
 import { enqueueRelatedProducts } from "../../queues/related-products.queue";
+import { PRODUCTS_PER_DAY, TOO_MANY_PRODUCTS, withinDailyLimit } from "../../lib/daily-limit";
 import { getRatesSafe } from "../currency/currency.service";
 
 const GOAL_NOT_ACTIVE = { message: "Esa meta ya se completó con una compra: no se puede usar en otro deseo" };
@@ -24,7 +25,7 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
   // imagen y precio en segundo plano) y 201 si el producto ya estaba resuelto.
   app.post(
     "/wishlist/items",
-    { preHandler: authenticate },
+    { preHandler: authenticate, config: { rateLimit: { max: 15, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const result = createWishlistItemSchema.safeParse(request.body);
       if (!result.success) {
@@ -43,6 +44,7 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
         return reply.code(400).send({ message: "URL no válida" });
       }
       const urlHash = hashUrl(normalizedUrl);
+      if (!(await withinDailyLimit("products", userId, PRODUCTS_PER_DAY))) return reply.code(429).send(TOO_MANY_PRODUCTS);
 
       // 2. Moneda base del usuario
       const userCurrency = await getUserCurrency(userId);

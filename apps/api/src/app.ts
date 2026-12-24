@@ -56,6 +56,13 @@ export function buildApp() {
     await redis.quit();
   });
 
+  app.addHook("onSend", async (request, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    if (env.NODE_ENV === "production") reply.header("strict-transport-security", "max-age=31536000");
+    // Las respuestas de la API llevan datos personales: que ningún intermediario ni el historial las guarde
+    if (request.url.startsWith(prefix) && !reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
+  });
+
   // Error handler global: cualquier error no manejado en un handler llega aquí.
   app.setErrorHandler((error : FastifyError, request, reply) => {
     const status = error.statusCode ?? 500;
