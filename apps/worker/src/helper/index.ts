@@ -3,10 +3,9 @@
  * el alojamiento gratis no tiene lugar para Chromium). Duerme hasta que el servidor le avisa, abre cada página y guarda los datos.
  *   pnpm ayudante              queda andando hasta Ctrl+C
  *   pnpm ayudante --una-vez    una sola pasada
- *   pnpm ayudante --configurar crea el canal para que el servidor lo despierte
  * No manda correos ni busca ofertas: de eso se sigue ocupando el servidor. Si una tienda pide verificación, no insiste.
  */
-import { createTopic, helperTopic } from "./env"; // primero: apunta la base a producción
+import { helperMailbox } from "./env"; // primero: apunta la base a producción
 import { setTimeout as sleep } from "node:timers/promises";
 import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { db, pool, products, wishlistItems, type Product } from "@finwish/database";
@@ -16,28 +15,16 @@ import { PlaywrightScraper } from "../scrapers/level2-playwright.scraper";
 import { BLOCKS_TO_PAUSE, knownStore, pageGap, pollDelay, retryDelay, STALE_AFTER_MS, STORE_PAUSE_MS } from "./policy";
 import { listen } from "./wake";
 
-if (process.argv.includes("--configurar")) {
-  const channel = createTopic();
-  console.log(`Canal creado y guardado en .env.production.
-
-En Render: finwish → Environment → Add Environment Variable
-  Key:   HELPER_TOPIC
-  Value: ${channel}
-
-Funciona como una contraseña: no lo publiques ni lo subas al repo. Después de guardarlo en Render, corré: pnpm ayudante`);
-  process.exit(0);
-}
-
 const once = process.argv.includes("--una-vez");
 const browser = new PlaywrightScraper({ allowPrivateHosts: false, maxConcurrent: 1 });
 const stop = new AbortController();
-const topic = once ? null : helperTopic();
+const mailbox = once ? null : helperMailbox();
 
 const failures = new Map<string, { count: number; retryAt: number }>(); // por producto
 const blocks = new Map<string, { count: number; until: number }>(); // por tienda
 let lastNew = Date.now(); // recién abierto se mira seguido: lo más común es prenderlo porque alguien está agregando algo
 let lastOpened = 0; // cuándo se abrió la última página
-let connected = false; // al canal de avisos
+let connected = false; // al buzón de avisos
 let called = false; // llegó un aviso (o Enter) y todavía no se atendió
 let sleeping = new AbortController();
 const wakeUp = () => {
@@ -181,24 +168,24 @@ if (!once) {
     failures.clear(); // si alguien lo pide a mano, también se vuelve a probar lo que falló
     wakeUp();
   });
-  if (topic) {
+  if (mailbox) {
     void listen(
-      topic,
+      mailbox,
       {
         wake: () => {
           say("¡Alguien agregó un producto!");
           wakeUp();
         },
-        status: (value) => {
+        status: (value, problem) => {
           connected = value;
-          say(value ? "Conectado al canal de avisos." : "Sin conexión con el canal de avisos: mientras tanto miro la base cada tanto.");
+          say(value ? "Conectado al buzón de avisos." : `Sin conexión con el buzón de avisos (${problem}): mientras tanto miro la base cada tanto.`);
           wakeUp();
         },
       },
       stop.signal,
     );
   } else {
-    say("Todavía no hay canal de avisos: voy a mirar la base cada tanto. Para que duerma y se despierte solo: pnpm ayudante --configurar");
+    say("Sin buzón de avisos: voy a mirar la base cada tanto. Para que duerma y se despierte solo faltan UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN en .env.production.");
   }
 }
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());

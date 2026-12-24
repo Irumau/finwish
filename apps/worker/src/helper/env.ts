@@ -1,9 +1,8 @@
-// Se importa ANTES que nada: apunta la base a producción. De .env.production toma DATABASE_URL y HELPER_TOPIC;
+// Se importa ANTES que nada: apunta la base a producción. De .env.production toma DATABASE_URL y el buzón;
 // el resto de la configuración no hace falta acá. Nunca imprime la dirección: lleva la contraseña.
-import { appendFileSync, readFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { isTopic } from "./wake";
+import { readMailbox } from "./wake";
 
 const FILE = "../../.env.production"; // relativa a apps/worker, donde corre el comando
 
@@ -37,17 +36,9 @@ try {
   process.exit(1);
 }
 
-/** Canal por el que avisa el servidor, o null si todavía no se configuró. */
-export function helperTopic(): string | null {
-  const topic = (readFile().HELPER_TOPIC ?? "").trim();
-  return isTopic(topic) ? topic : null;
-}
-
-/** Crea el canal si no existe y lo guarda en .env.production. */
-export function createTopic(): string {
-  const existing = helperTopic();
-  if (existing) return existing;
-  const topic = `finwish-${randomBytes(20).toString("hex")}`;
-  appendFileSync(FILE, `${/\n$/.test(readFileSync(FILE, "utf8")) ? "" : "\n"}HELPER_TOPIC=${topic}\n`);
-  return topic;
+/** Buzón por el que avisa el servidor, o null si todavía no se configuró. */
+export function helperMailbox() {
+  const { mailbox, problem } = readMailbox(readFile());
+  if (problem) console.warn(`[ayudante] ${problem} (en .env.production)`);
+  return mailbox;
 }

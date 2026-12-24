@@ -1,51 +1,66 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isTopic, listen, wakeHelper } from "./wake";
+import { listen, readMailbox, wakeHelper } from "./wake";
 
-const TOPIC = "finwish-0123456789abcdef0123";
-const line = (value: object) => `${JSON.stringify(value)}\n`;
-const stream = (...chunks: string[]) =>
-  new Response(new ReadableStream({ start(c) { for (const chunk of chunks) c.enqueue(new TextEncoder().encode(chunk)); c.close(); } }));
+const URL = "https://eager-cat-12345.upstash.io";
+const TOKEN = "AbCdEf0123456789AbCdEf0123456789==";
+const mailbox = { url: URL, token: TOKEN };
+const answer = (result: unknown, status = 200) => new Response(JSON.stringify({ result }), { status });
 
-describe("aviso al ayudante", () => {
-  it("el canal tiene que ser largo y sin caracteres raros", () => {
-    assert.equal(isTopic(TOPIC), true);
-    for (const bad of ["", "finwish", "a".repeat(65), `${TOPIC}/json`, `${TOPIC}?x=1`]) assert.equal(isTopic(bad), false, bad);
+describe("buzón del ayudante", () => {
+  it("acepta los datos como los da Upstash, con o sin comillas", () => {
+    assert.deepEqual(readMailbox({ UPSTASH_REDIS_REST_URL: `"${URL}/"`, UPSTASH_REDIS_REST_TOKEN: ` "${TOKEN}" ` }), { mailbox, problem: null });
+    assert.deepEqual(readMailbox({}), { mailbox: null, problem: null });
   });
-  it("el mensaje no lleva datos, y si el servicio falla lo dice", async () => {
-    let sent: { url: string; body: unknown } | undefined;
-    const ok = (async (url: string, init: RequestInit) => { sent = { url, body: init.body }; return new Response("{}"); }) as unknown as typeof fetch;
-    assert.equal(await wakeHelper(TOPIC, ok), null);
-    assert.deepEqual(sent, { url: `https://ntfy.sh/${TOPIC}`, body: "1" });
-    assert.match(String(await wakeHelper(TOPIC, (async () => new Response("", { status: 429 })) as typeof fetch)), /429/);
-    const failed = await wakeHelper(TOPIC, (async () => { throw new Error(`red ${TOPIC}`); }) as typeof fetch);
-    assert.ok(failed && !failed.includes(TOPIC));
+  it("rechaza otras direcciones y dice qué falta sin mostrar la clave", () => {
+    for (const url of ["http://eager-cat-12345.upstash.io", "https://malo.com", "https://a.upstash.io.malo.com", "https://malo.com/x.upstash.io"]) {
+      const { mailbox: got, problem } = readMailbox({ UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: TOKEN });
+      assert.equal(got, null, url);
+      assert.ok(problem && !problem.includes(TOKEN));
+    }
+    assert.match(String(readMailbox({ UPSTASH_REDIS_REST_URL: URL }).problem), /TOKEN/);
   });
-  it("despierta con cada mensaje, aunque llegue partido, y al reconectar pide desde el último", async () => {
+  it("deja solo una marca, con la clave en el encabezado", async () => {
+    let sent: { url: string; init: RequestInit } | undefined;
+    const ok = (async (url: string, init: RequestInit) => { sent = { url, init }; return answer("OK"); }) as unknown as typeof fetch;
+    assert.equal(await wakeHelper(mailbox, ok), null);
+    assert.equal(sent!.url, URL);
+    assert.equal((sent!.init.headers as Record<string, string>).authorization, `Bearer ${TOKEN}`);
+    const [name, key, , ex] = JSON.parse(String(sent!.init.body)) as string[];
+    assert.deepEqual([name, key, ex], ["SET", "finwish:wake", "EX"]);
+  });
+  it("si falla explica por qué, sin la dirección ni la clave", async () => {
+    const reasons = [
+      await wakeHelper(mailbox, (async () => answer(null, 401)) as typeof fetch),
+      await wakeHelper(mailbox, (async () => answer(null, 429)) as typeof fetch),
+      await wakeHelper(mailbox, (async () => { throw new Error(`${URL} ${TOKEN}`); }) as typeof fetch),
+    ];
+    assert.match(reasons[0]!, /clave/);
+    assert.match(reasons[1]!, /429/);
+    for (const reason of reasons) assert.ok(reason && !reason.includes(TOKEN) && !reason.includes(URL));
+  });
+  it("despierta solo cuando hay una marca", async () => {
     const stop = new AbortController();
-    const asked: string[] = [];
+    const answers = [null, "2026-12-24T21:00:00Z", null];
     let wakes = 0;
-    const message = line({ event: "message", id: "abc123", message: "1" });
-    const request = (async (url: string) => {
-      asked.push(url);
-      if (asked.length === 1) return stream(line({ event: "open" }), line({ event: "keepalive" }), "no es json\n", message.slice(0, 15), message.slice(15));
-      stop.abort();
-      return stream();
+    const status: boolean[] = [];
+    const request = (async () => {
+      if (answers.length === 1) stop.abort();
+      return answer(answers.shift());
     }) as unknown as typeof fetch;
-    await listen(TOPIC, { wake: () => wakes++, status: () => {} }, stop.signal, request, 1);
+    await listen(mailbox, { wake: () => wakes++, status: (value) => status.push(value) }, stop.signal, request, 1);
     assert.equal(wakes, 1);
-    assert.ok(asked[1]!.endsWith("since=abc123"));
+    assert.deepEqual(status, [true]);
   });
   it("avisa cuando se queda sin conexión y cuando vuelve", async () => {
     const stop = new AbortController();
-    const seen: boolean[] = [];
+    const status: boolean[] = [];
     let calls = 0;
     const request = (async () => {
-      calls++;
-      if (calls < 4) throw new Error("red");
-      return stream(line({ event: "open" }));
+      if (++calls <= 3) throw new Error("red");
+      return answer(null);
     }) as unknown as typeof fetch;
-    await listen(TOPIC, { wake: () => {}, status: (value) => { seen.push(value); if (value) stop.abort(); } }, stop.signal, request, 1);
-    assert.deepEqual(seen, [false, true]);
+    await listen(mailbox, { wake: () => {}, status: (value) => { status.push(value); if (value) stop.abort(); } }, stop.signal, request, 1);
+    assert.deepEqual(status, [false, true]);
   });
 });

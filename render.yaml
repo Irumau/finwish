@@ -37,7 +37,10 @@ services:
         sync: false
       - key: SCRAPERAPI_KEY
         sync: false
-      - key: HELPER_TOPIC # lo crea `pnpm ayudante --configurar`
+      # Buzón para despertar al ayudante de la PC
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
       # Render pone acá la IP real de cada persona
       - key: CLIENT_IP_HEADER

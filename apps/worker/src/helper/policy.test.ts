@@ -34,6 +34,6 @@ describe("ayudante de la PC", () => {
   it("mira la base seguido solo si hubo productos nuevos hace poco", () => {
     assert.equal(pollDelay(60_000), 60_000);
     assert.equal(pollDelay(3_600_000), 600_000);
-    assert.equal(pollDelay(0, true), 3_600_000); // con el canal de avisos, duerme
+    assert.equal(pollDelay(0, true), 3_600_000); // con el buzón de avisos, duerme
   });
 });

@@ -15,7 +15,7 @@ const CLAIM_MS = 25_000;
 /** Lo que puede tardar en leerlo, contando que haya otros delante. */
 const DONE_MS = 90_000;
 
-export const canHandOver = (url: string) => env.HELPER_TOPIC !== "" && knownStore(url) !== null;
+export const canHandOver = (url: string) => env.HELPER_MAILBOX !== null && knownStore(url) !== null;
 
 const checkLater = (productId: string, helperCheck: "claimed" | "done", delay: number) =>
   urlScrapeQueue.add("helper-check", { productId, helperCheck }, { delay, priority: 1, jobId: `helper-${helperCheck}-${productId}-${Date.now()}` });
@@ -28,7 +28,8 @@ export async function handOver(productId: string): Promise<boolean> {
     .set({ lastScrapedAt: null, updatedAt: new Date() })
     .where(and(eq(products.id, productId), eq(products.scrapeStatus, "PENDING")));
   await checkLater(productId, "claimed", CLAIM_MS); // antes de avisar: si esto fallara, el producto no queda esperando para siempre
-  const problem = await wakeHelper(env.HELPER_TOPIC);
+  if (!env.HELPER_MAILBOX) return false;
+  const problem = await wakeHelper(env.HELPER_MAILBOX);
   if (problem) console.warn(`[ayudante] no se le pudo avisar: ${problem}`);
   return problem === null;
 }

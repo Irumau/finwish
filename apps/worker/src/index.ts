@@ -85,7 +85,7 @@ urlScrapeWorker.on("error", (error) => {
 console.log(
   `[worker] escuchando ${QUEUE_NAMES.urlScrape} (concurrencia ${env.SCRAPER_CONCURRENCY}) y ${QUEUE_NAMES.relatedProducts} (países: ${env.OFFERS_COUNTRIES.join(", ") || "ninguno"})`,
 );
-console.log(`[worker] ayudante de la PC: ${env.HELPER_TOPIC ? "se le avisa cuando una tienda no se puede leer" : "sin configurar (falta HELPER_TOPIC)"}`);
+console.log(`[worker] ayudante de la PC: ${env.HELPER_MAILBOX ? "se le avisa cuando una tienda no se puede leer" : "sin configurar (faltan UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN)"}`);
 if (env.SCRAPER_ALLOW_PRIVATE_HOSTS) {
   console.warn(
     "[worker] ATENCIÓN: SCRAPER_ALLOW_PRIVATE_HOSTS activo (solo para pruebas locales): se permite scrapear localhost e IPs privadas.",

@@ -1,86 +1,91 @@
 /**
- * Aviso al ayudante de la PC. El servidor no puede entrar a esa computadora, así que los dos usan un canal de ntfy.sh:
- * el servidor deja un toque y el ayudante, que está escuchando, despierta. El mensaje es solo "1": ni enlaces ni datos
- * de nadie. El nombre del canal es la única clave; si alguien lo supiera, solo podría hacer que mire la base.
+ * Aviso al ayudante de la PC. El servidor no puede entrar a esa computadora, así que los dos usan un buzón: una base
+ * mínima en Upstash que se consulta por HTTPS. El servidor deja una marca y el ayudante, que la mira cada pocos segundos,
+ * despierta. La marca es solo la hora: ni enlaces ni datos de nadie. Y no se pierde si la PC estaba apagada.
+ *
+ * (Antes se usaba ntfy.sh, pero cuenta los avisos por dirección IP y la de Render gratis es compartida: respondía 429.)
  */
-const SERVER = "https://ntfy.sh";
+export type Mailbox = { url: string; token: string };
 
-/** El nombre viaja en la dirección: solo letras, números, "-" y "_", y largo, para que no se pueda adivinar. */
-export const isTopic = (value: string) => /^[A-Za-z0-9_-]{24,64}$/.test(value);
+const KEY = "finwish:wake";
+const DAY_SECONDS = 86_400;
 
-/** Devuelve null si el aviso salió, o el motivo por el que no (sin el nombre del canal). */
-export async function wakeHelper(topic: string, request: typeof fetch = fetch): Promise<string | null> {
+/** Lee la configuración con los nombres que da Upstash. `problem` dice qué está mal, sin mostrar la clave. */
+export function readMailbox(source: Record<string, string | undefined>): { mailbox: Mailbox | null; problem: string | null } {
+  const clean = (value: string | undefined) => (value ?? "").trim().replace(/^"(.*)"$/, "$1"); // Upstash los da entre comillas
+  const url = clean(source.UPSTASH_REDIS_REST_URL).replace(/\/$/, "");
+  const token = clean(source.UPSTASH_REDIS_REST_TOKEN);
+  if (!url && !token) return { mailbox: null, problem: null };
+  if (!/^https:\/\/[a-z0-9-]+\.upstash\.io$/.test(url)) return { mailbox: null, problem: "UPSTASH_REDIS_REST_URL no es válida: tiene que ser https://….upstash.io" };
+  if (!/^[A-Za-z0-9_=-]{20,}$/.test(token)) return { mailbox: null, problem: "UPSTASH_REDIS_REST_TOKEN falta o está mal copiado" };
+  return { mailbox: { url, token }, problem: null };
+}
+
+/** Manda un comando. Los errores nunca llevan la dirección ni la clave. */
+async function command(mailbox: Mailbox, args: (string | number)[], request: typeof fetch, stop?: AbortSignal): Promise<unknown> {
+  const timeout = AbortSignal.timeout(8_000);
+  let response: Response;
   try {
-    const response = await request(`${SERVER}/${topic}`, { method: "POST", body: "1", signal: AbortSignal.timeout(5_000) });
-    await response.body?.cancel();
-    return response.ok ? null : `ntfy respondió ${response.status}${response.status === 429 ? " (demasiados avisos desde esta red)" : ""}`;
+    response = await request(mailbox.url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${mailbox.token}`, "content-type": "application/json" },
+      body: JSON.stringify(args),
+      signal: stop ? AbortSignal.any([stop, timeout]) : timeout,
+    });
   } catch {
-    return "no se pudo conectar con ntfy";
+    throw new Error("no se pudo conectar con el buzón");
+  }
+  if (response.status === 401 || response.status === 403) throw new Error("el buzón rechazó la clave (UPSTASH_REDIS_REST_TOKEN)");
+  if (!response.ok) throw new Error(`el buzón respondió ${response.status}`);
+  return ((await response.json().catch(() => null)) as { result?: unknown } | null)?.result ?? null;
+}
+
+/** Devuelve null si el aviso quedó en el buzón, o el motivo por el que no. */
+export async function wakeHelper(mailbox: Mailbox, request: typeof fetch = fetch): Promise<string | null> {
+  try {
+    await command(mailbox, ["SET", KEY, new Date().toISOString(), "EX", DAY_SECONDS], request);
+    return null;
+  } catch (error) {
+    return (error as Error).message;
   }
 }
 
-/** El servicio manda una señal de vida cada menos de un minuto: si no llega nada en este tiempo, la conexión murió. */
-const SILENCE_MS = 150_000;
+/** Una consulta cada 8 s son unas 325.000 por mes con la PC siempre prendida: entra en las 500.000 del plan gratis. */
+export const LOOK_EVERY_MS = 8_000;
 
-/** Escucha el canal hasta que se corte `stop`. Si se cae la conexión, vuelve a entrar y recupera los avisos perdidos. */
+/** Mira el buzón hasta que se corte `stop`. Avisa cuando hay algo y cuando se pierde o recupera la conexión. */
 export async function listen(
-  topic: string,
-  on: { wake: () => void; status: (connected: boolean) => void },
+  mailbox: Mailbox,
+  on: { wake: () => void; status: (connected: boolean, problem: string | null) => void },
   stop: AbortSignal,
   request: typeof fetch = fetch,
-  retryMs = 5_000,
+  everyMs = LOOK_EVERY_MS,
 ): Promise<void> {
-  let since = String(Math.floor(Date.now() / 1000));
   let failures = 0;
   let connected: boolean | null = null;
-  const report = (value: boolean) => {
-    if (value !== connected) on.status(value);
-    connected = value;
-  };
-
   while (!stop.aborted) {
-    const silence = new AbortController();
-    let timer = setTimeout(() => silence.abort(), SILENCE_MS);
     try {
-      const response = await request(`${SERVER}/${topic}/json?since=${since}`, { signal: AbortSignal.any([stop, silence.signal]) });
-      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
-      const decoder = new TextDecoder();
-      let buffer = "";
-      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-        clearTimeout(timer);
-        timer = setTimeout(() => silence.abort(), SILENCE_MS);
-        report(true);
-        failures = 0;
-        buffer = (buffer + decoder.decode(chunk, { stream: true })).slice(-20_000);
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          let event: { event?: unknown; id?: unknown };
-          try {
-            event = JSON.parse(line) as typeof event;
-          } catch {
-            continue;
-          }
-          if (event.event !== "message") continue;
-          if (typeof event.id === "string" && /^[A-Za-z0-9]{1,40}$/.test(event.id)) since = event.id;
-          on.wake();
-        }
+      // Leer y borrar en un solo paso: si llega otro aviso justo después, queda para la próxima
+      const mark = await command(mailbox, ["GETDEL", KEY], request, stop);
+      failures = 0;
+      if (connected !== true) on.status(true, null);
+      connected = true;
+      if (mark !== null) on.wake();
+    } catch (error) {
+      if (stop.aborted) return;
+      failures++;
+      if (failures >= 3 && connected !== false) {
+        connected = false;
+        on.status(false, (error as Error).message);
       }
-    } catch {
-      /* se cortó: se vuelve a entrar abajo */
-    } finally {
-      clearTimeout(timer);
     }
-    if (stop.aborted) return;
-    failures++;
-    if (failures > 1) report(false); // un corte suelto es normal; dos seguidos, no hay conexión
     await new Promise<void>((resolve) => {
-      const wait = setTimeout(done, Math.min(retryMs * 2 ** (failures - 1), 60 * retryMs));
-      function done() {
+      const done = () => {
         clearTimeout(wait);
         stop.removeEventListener("abort", done);
         resolve();
-      }
+      };
+      const wait = setTimeout(done, everyMs * Math.min(2 ** failures, 8)); // si falla, cada vez más espaciado
       stop.addEventListener("abort", done, { once: true });
     });
   }
