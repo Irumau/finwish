@@ -78,6 +78,13 @@
       "when": 1798058944706,
       "tag": "0010_panoramic_albert_cleary",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798092069916,
+      "tag": "0011_material_banshee",
+      "breakpoints": true
     }
   ]
 }

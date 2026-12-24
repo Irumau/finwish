@@ -1,5 +1,5 @@
 import {
-  pgTable, uuid, text, varchar, numeric, boolean, date, timestamp, index, uniqueIndex, check,
+  pgTable, uuid, text, varchar, numeric, boolean, date, timestamp, index, uniqueIndex, check, integer, jsonb,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { users } from './users';
@@ -89,8 +89,9 @@ export const financialRecords = pgTable(
 );
 
 /**
- * Presupuestos por categoría y período. `isSoftLimit` = tope blando: superarlo
- * no bloquea nada, solo recalcula el Disponible real. `rolloverUnused` = arrastrar sobrante.
+ * Topes por categoría (modo Detallado). Se repiten cada mes desde `period_start` (día 1) hasta `period_end` (último día
+ * de un mes), o sin fin si es null. Cambiar un tope cierra la fila y abre otra desde el mes en curso, para no alterar lo
+ * que sobró antes. `isSoftLimit` = tope blando: superarlo no bloquea nada. `rolloverUnused` = arrastrar sobrante.
  */
 export const budgets = pgTable(
   'budgets',
@@ -104,13 +105,35 @@ export const budgets = pgTable(
     isSoftLimit: boolean('is_soft_limit').notNull().default(true),
     rolloverUnused: boolean('rollover_unused').notNull().default(false),
     periodStart: date('period_start').notNull(),
-    periodEnd: date('period_end').notNull(),
+    periodEnd: date('period_end'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (t) => [
     index('idx_budgets_user_period').on(t.userId, t.periodStart, t.periodEnd),
     index('idx_budgets_user_created').on(t.userId, t.createdAt),
     index('idx_budgets_user_id').on(t.userId, t.id),
+  ],
+);
+
+/** Cómo se organiza cada persona. Sin fila = modo Ligero (`DEFAULT_BUDGET_SETTINGS`). */
+export const budgetSettings = pgTable(
+  'budget_settings',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    mode: varchar('mode', { length: 10 }).$type<'LIGHT' | 'GUIDED' | 'DETAILED'>().notNull().default('LIGHT'),
+    // Modo Guía: el ahorro es lo que falta para 100.
+    needsPercent: integer('needs_percent').notNull().default(50),
+    wantsPercent: integer('wants_percent').notNull().default(30),
+    // Solo las categorías que la persona cambió de grupo: { "salidas": "NEED" }
+    groups: jsonb('groups').$type<Record<string, 'NEED' | 'WANT'>>().notNull().default({}),
+  },
+  (t) => [
+    check(
+      'chk_budget_settings_percents',
+      sql`${t.needsPercent} >= 0 and ${t.wantsPercent} >= 0 and ${t.needsPercent} + ${t.wantsPercent} <= 100`,
+    ),
   ],
 );
 

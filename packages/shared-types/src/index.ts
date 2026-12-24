@@ -14,3 +14,4 @@ export * from './daily-allowance';
 export * from './finance.views';
 export * from './dates';
 export * from './recurring';
+export * from './budget';

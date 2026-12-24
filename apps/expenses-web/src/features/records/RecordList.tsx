@@ -77,7 +77,7 @@ function RecordRow({ record, baseCurrency, ...actions }: { record: RecordView; b
   );
 }
 
-function RowAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+export function RowAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

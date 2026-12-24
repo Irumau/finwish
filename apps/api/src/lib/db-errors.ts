@@ -10,9 +10,3 @@ export function isExclusionViolation(error: unknown): boolean {
   const e = error as { code?: string; cause?: { code?: string } };
   return e?.code === "23P01" || e?.cause?.code === "23P01";
 }
-
-// 23514 = check_violation (por ejemplo, un presupuesto con period_end anterior a period_start).
-export function isCheckViolation(error: unknown): boolean {
-  const e = error as { code?: string; cause?: { code?: string } };
-  return e?.code === "23514" || e?.cause?.code === "23514";
-}

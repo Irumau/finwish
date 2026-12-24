@@ -108,48 +108,7 @@ export const summaryQuerySchema = z
 /** GET /finance/streak */
 export const streakQuerySchema = z.object({ timeZone: timeZoneField });
 
-const isSoftLimitField = z.boolean();
-const rolloverUnusedField = z.boolean();
-
-const budgetBaseSchema = z.object({
-  category,
-  limitAmount: amountField,
-  periodStart: z.iso.date(),
-  periodEnd: z.iso.date(),
-  isSoftLimit: z.boolean(),
-  rolloverUnused: z.boolean(),
-});
-const isValidPeriod = (d: { periodStart?: string; periodEnd?: string }) =>
-  !d.periodStart || !d.periodEnd || d.periodStart <= d.periodEnd;
-
-const invalidPeriod = {
-  message: "'periodStart' no puede ser posterior a 'periodEnd'",
-  path: ["periodEnd"],
-};
-
-export const createBudgetSchema = budgetBaseSchema
-  .extend({
-    isSoftLimit: isSoftLimitField.default(true),
-    rolloverUnused: rolloverUnusedField.default(false),
-  })
-  .refine(isValidPeriod, invalidPeriod);
-
-export const updateBudgetSchema = budgetBaseSchema
-  .partial()
-  .refine((d) => Object.keys(d).length > 0, {
-    error: "Debes enviar al menos un campo para actualizar",
-  })
-  .refine(isValidPeriod, invalidPeriod);
-
-export const listBudgetsQuerySchema = z.object({
-  date: z.iso.date().optional(),
-  scope: z.enum(["active", "all"]).default("active"),
-});
-
 export type CreateRecordInput = z.infer<typeof createRecordSchema>;
 export type UpdateRecordInput = z.infer<typeof updateRecordSchema>;
 export type ListRecordsQuery = z.infer<typeof listRecordsQuerySchema>;
 export type SummaryQuery = z.infer<typeof summaryQuerySchema>;
-export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;
-export type UpdateBudgetInput = z.infer<typeof updateBudgetSchema>;
-export type ListBudgetsQuery = z.infer<typeof listBudgetsQuerySchema>;

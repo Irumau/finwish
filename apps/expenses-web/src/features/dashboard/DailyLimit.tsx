@@ -1,23 +1,19 @@
-import { dailyAllowance, type FinanceSummary } from "@finwish/shared-types";
-import { formatMoney } from "@finwish/ui";
+import { dailyAllowance, savingsToReserve, type BudgetSettings, type FinanceSummary } from "@finwish/shared-types";
+import { guideMoney as money, toCents as cents } from "../budget/money";
 import { daysLeftInMonth } from "../records/dates";
-
-const cents = (amount: string) => Math.round(Number(amount) * 100);
-
-/** Desde 100 se redondea para abajo, sin centavos: es un límite para recordar, no una cuenta. */
-const money = (value: number, currency: string) =>
-  formatMoney(value >= 100_00 ? String(Math.floor(value / 100)) : (value / 100).toFixed(2), currency);
 
 /**
  * "Hoy podés gastar hasta $ X sin tocar tu ahorro". Pasarse no es una falta: se dice cuánto queda por día desde mañana.
  * Sin ingresos anotados no hay nada que repartir y no aparece (el anillo ya invita a anotar uno).
  */
-export function DailyLimit({ month, day }: { month: FinanceSummary; day: FinanceSummary }) {
+export function DailyLimit({ month, day, settings }: { month: FinanceSummary; day: FinanceSummary; settings: BudgetSettings }) {
   if (cents(month.income) === 0) return null;
   const { currency } = month;
   const upcoming = cents(month.upcomingExpenses);
   // Lo que se va a anotar solo de acá a fin de mes ya tiene dueño
-  const available = cents(month.available) - upcoming;
+  // y, en el modo Guía, tampoco se toca lo que falta aportar para completar el ahorro del mes
+  const reserved = savingsToReserve(month, settings);
+  const available = cents(month.available) - upcoming - reserved;
   const spentToday = cents(day.expenses.variable);
   const daysLeft = daysLeftInMonth();
   const { limit, left, fromTomorrow } = dailyAllowance({ available, spentToday, daysLeft });
@@ -58,6 +54,7 @@ export function DailyLimit({ month, day }: { month: FinanceSummary; day: Finance
         </p>
       )}
       {upcoming > 0 ? <p className="text-xs font-semibold">Ya descuenta {money(upcoming, currency)} que se anotan solos este mes.</p> : null}
+      {reserved > 0 ? <p className="text-xs font-semibold">Ya aparta {money(reserved, currency)} para completar tu ahorro del mes.</p> : null}
     </section>
   );
 }

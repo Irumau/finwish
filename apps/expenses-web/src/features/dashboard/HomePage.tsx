@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { AppShell, useAuth } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
 import { Button, LoadError, PageHeader, PlusIcon, SparkIcon } from "@finwish/ui";
+import { DEFAULT_BUDGET_SETTINGS } from "@finwish/shared-types";
+import { BudgetCard } from "../budget/BudgetCard";
+import { useBudgetSettings } from "../budget/hooks";
 import { currentMonth } from "../records/dates";
 import { useMonthSummary, useStreak, useTodayRecords, useTodaySummary } from "../records/hooks";
 import { RecordEditor } from "../records/RecordEditor";
@@ -29,6 +32,9 @@ export function HomePage() {
   const daySummary = useTodaySummary();
   const streak = useStreak();
   const goals = useActiveGoals();
+  const budget = useBudgetSettings();
+  // Si no se pudo leer el modo, se muestra como Ligero; mientras carga se espera, para no mostrar un número que cambie
+  const settings = budget.data ?? (budget.isError ? DEFAULT_BUDGET_SETTINGS : null);
   const [open, setOpen] = useState<"expense" | "income" | "avoided" | null>(null);
   if (!user) return null;
   const close = () => setOpen(null);
@@ -50,7 +56,9 @@ export function HomePage() {
       </PageHeader>
 
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5">
-        {summary.data && daySummary.data ? <DailyLimit month={summary.data} day={daySummary.data} /> : null}
+        {summary.data && daySummary.data && settings ? (
+          <DailyLimit month={summary.data} day={daySummary.data} settings={settings} />
+        ) : null}
 
         <div className="grid grid-cols-2 gap-3">
           <Button className={mainAction} onClick={() => setOpen("expense")}>
@@ -64,6 +72,8 @@ export function HomePage() {
             <span className="text-left">Gasto evitado</span>
           </Button>
         </div>
+
+        {summary.data && settings ? <BudgetCard settings={settings} month={summary.data} /> : null}
 
         {goals.isError ? (
           <LoadError onRetry={() => void goals.refetch()}>{errorMessage(goals.error, "No pudimos cargar tus metas.")}</LoadError>

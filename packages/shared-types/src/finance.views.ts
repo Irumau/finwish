@@ -41,6 +41,8 @@ export const financeSummaryResponseSchema = z.object({
   income: money,
   expenses: z.object({ fixed: money, variable: money }),
   saving: z.object({ fromRecords: money, fromContributions: money, total: money }),
+  /** Gastos por categoría, de mayor a menor, sin los ahorros. */
+  byCategory: z.array(z.object({ category: z.string(), total: money })),
   available: money,
   /** Gastos que se van a anotar solos desde hoy hasta el fin del período. `available` todavía no los descuenta. */
   upcomingExpenses: money,

@@ -392,6 +392,7 @@ export default async function financeRoutes(app: FastifyInstance) {
         .select({
           type: financialRecords.type,
           bucketType: financialRecords.bucketType,
+          category: financialRecords.category,
           total: sum(financialRecords.amount),
         })
         .from(financialRecords)
@@ -402,7 +403,7 @@ export default async function financeRoutes(app: FastifyInstance) {
             lt(financialRecords.transactionDate, dayRange(to, timeZone).endExclusive),
           ),
         )
-        .groupBy(financialRecords.type, financialRecords.bucketType);
+        .groupBy(financialRecords.type, financialRecords.bucketType, financialRecords.category);
 
     
 
@@ -428,9 +429,13 @@ export default async function financeRoutes(app: FastifyInstance) {
       let fixed = 0;
       let variable = 0;
       let saving = 0;
+      const byCategory = new Map<string, number>();
 
       for (const row of rows) {
         const cents = toCents(row.total);
+        if (row.type === "EXPENSE" && row.bucketType !== "SAVING") {
+          byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + cents);
+        }
 
         switch (row.type) {
           case "INCOME":
@@ -465,6 +470,7 @@ export default async function financeRoutes(app: FastifyInstance) {
           fromContributions: fromCents(savingFromContributions),
           total: fromCents(saving + savingFromContributions),
         },
+        byCategory: [...byCategory].sort((a, b) => b[1] - a[1]).map(([category, cents]) => ({ category, total: fromCents(cents) })),
         available: fromCents(available),
         upcomingExpenses: fromCents(upcoming),
       });

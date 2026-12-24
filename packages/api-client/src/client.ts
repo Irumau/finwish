@@ -25,6 +25,11 @@ import {
   recordCategoriesResponseSchema,
   recordResponseSchema,
   streakResponseSchema,
+  budgetSettingsSchema,
+  listBudgetsResponseSchema,
+  type CreateBudgetInput,
+  type UpdateBudgetInput,
+  type UpdateBudgetSettingsInput,
   createRecurringResponseSchema,
   listRecurringResponseSchema,
   recurringResponseSchema,
@@ -235,6 +240,17 @@ export function createApiClient(options: ApiClientOptions) {
       update: (id: string, input: UpdateRecordInput) =>
         request(`/finance/records/${id}`, recordResponseSchema, { method: "PATCH", body: input }),
       remove: (id: string) => requestVoid(`/finance/records/${id}`, { method: "DELETE" }),
+      /** Modo de presupuesto y reparto del modo Guía. */
+      budgetSettings: () => request("/finance/budget/settings", budgetSettingsSchema),
+      updateBudgetSettings: (input: UpdateBudgetSettingsInput) =>
+        request("/finance/budget/settings", budgetSettingsSchema, { method: "PATCH", body: input }),
+      /** Topes por categoría de este mes. */
+      budgets: () => request(`/finance/budgets?${periodQuery({})}`, listBudgetsResponseSchema),
+      createBudget: (input: Omit<CreateBudgetInput, "timeZone">) =>
+        requestVoid("/finance/budgets", { method: "POST", body: { ...input, timeZone: deviceTimeZone() } }),
+      updateBudget: (id: string, input: UpdateBudgetInput) =>
+        requestVoid(`/finance/budgets/${id}?${periodQuery({})}`, { method: "PATCH", body: input }),
+      removeBudget: (id: string) => requestVoid(`/finance/budgets/${id}`, { method: "DELETE" }),
       /** Movimientos que se repiten, por próxima fecha. */
       recurring: () => request("/finance/recurring", listRecurringResponseSchema),
       createRecurring: (input: Omit<CreateRecurringInput, "timeZone">) =>
