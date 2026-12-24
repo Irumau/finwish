@@ -20,7 +20,8 @@ function productionDatabase(): string {
   if (["localhost", "127.0.0.1", "[::1]"].includes(host) && process.env.HELPER_ALLOW_LOCAL !== "1") {
     throw new Error("DATABASE_URL de .env.production apunta a tu PC, no a la base de producción");
   }
-  return address;
+  // Es lo que ya hace hoy la librería con "require"; escrito así no muestra su aviso cada vez
+  return address.replace(/([?&]sslmode=)(?:require|prefer|verify-ca)\b/, "$1verify-full");
 }
 
 try {

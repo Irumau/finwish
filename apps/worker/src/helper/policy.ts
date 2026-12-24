@@ -39,6 +39,6 @@ export const pageGap = (random = Math.random()) => 6_000 + Math.round(random * 6
 
 /**
  * Cada cuánto se mira la base. Neon se duerme a los 5 minutos y su plan gratis cuenta las horas despierto: sin
- * movimiento se mira cada 10 minutos; si hace poco hubo productos nuevos, cada uno.
+ * movimiento se mira cada 10 minutos; recién abierto, o si hace poco hubo productos nuevos, cada uno.
  */
-export const pollDelay = (sinceLastNew: number) => (sinceLastNew < 15 * MINUTE ? MINUTE : 10 * MINUTE);
+export const pollDelay = (sinceLastNew: number) => (sinceLastNew < 30 * MINUTE ? MINUTE : 10 * MINUTE);

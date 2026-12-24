@@ -20,7 +20,8 @@ const stop = new AbortController();
 
 const failures = new Map<string, { count: number; retryAt: number }>(); // por producto
 const blocks = new Map<string, { count: number; until: number }>(); // por tienda
-let lastNew = 0;
+let lastNew = Date.now(); // recién abierto se mira seguido: lo más común es prenderlo porque alguien está agregando algo
+let wake = new AbortController(); // Enter: mirar ya
 
 const time = () => new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 const say = (message: string) => console.log(`[${time()}] ${message}`);
@@ -78,6 +79,10 @@ async function read(product: Product, store: string) {
 
 async function round() {
   const list = await pending();
+  const ready = list.filter((product) => canTry(product, knownStore(product.url)!));
+  const later = list.length - ready.length;
+  const retry = later > 0 ? ` (${later} que falló antes se reintenta más tarde)` : "";
+  say(ready.length > 0 ? `${ready.length} para leer${retry}` : `Nada nuevo para leer${retry}`);
   let opened = 0;
   for (const product of list) {
     if (stop.signal.aborted) return;
@@ -94,11 +99,11 @@ async function round() {
       fail(product, store, error);
     }
   }
-  if (once && opened === 0) say("No hay nada para completar.");
 }
 
 async function main() {
-  say(once ? "Ayudante: una pasada por la base de producción" : "Ayudante en marcha. Dejá esta ventana abierta; para cortarlo, Ctrl+C.");
+  say(once ? "Ayudante: una pasada por la base de producción" : "Ayudante en marcha. Dejá esta ventana abierta. Enter: mirar ahora. Ctrl+C: cortar.");
+  let lastWait = 0;
   while (!stop.signal.aborted) {
     try {
       await round();
@@ -108,10 +113,20 @@ async function main() {
       say("No se pudo consultar la base (¿internet?). Se vuelve a probar en unos minutos.");
     }
     if (once) break;
-    await sleep(pollDelay(Date.now() - lastNew), undefined, { signal: stop.signal }).catch(() => {});
+    const wait = pollDelay(Date.now() - lastNew);
+    if (wait !== lastWait) say(`Vuelvo a mirar cada ${wait === 60_000 ? "minuto" : `${wait / 60_000} minutos`}.`);
+    lastWait = wait;
+    wake = new AbortController();
+    await sleep(wait, undefined, { signal: AbortSignal.any([stop.signal, wake.signal]) }).catch(() => {});
   }
 }
 
+if (!once) {
+  process.stdin.on("data", () => {
+    failures.clear(); // si alguien lo pide a mano, también se vuelve a probar lo que falló
+    wake.abort();
+  });
+}
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());
 
 try {
@@ -123,6 +138,7 @@ try {
   console.error(`[ayudante] ${message ?? `no se pudo usar la base de producción${code ? ` (${code})` : ""}`}`);
   process.exitCode = 1;
 }
+process.stdin.destroy(); // si no, el proceso queda esperando el teclado
 await browser.close();
 await pool.end();
 say("Ayudante cerrado.");
