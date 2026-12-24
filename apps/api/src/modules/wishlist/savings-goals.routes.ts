@@ -6,7 +6,7 @@ import {
   wishlistContributions,
   financialRecords,
 } from "@finwish/database";
-import { and, desc, eq, isNull, sum } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { authenticate } from "../auth/authenticate";
 import {
   createContributionSchema,
@@ -17,26 +17,12 @@ import {
   updateContributionSchema,
   updateSavingsGoalSchema,
 } from "@finwish/shared-types";
-import { toCents } from "../../lib/money";
 import {
   toPublicContribution,
   toPublicSavingsGoal,
   toSavingsGoalWithProgress,
 } from "./wishlist.mapper";
-
-//utils --- to-do mover a un archivo aparte mas adelante
-async function getSavedCents(goalId: string, userId: string) {
-  const [row] = await db
-    .select({ total: sum(wishlistContributions.amount) })
-    .from(wishlistContributions)
-    .where(
-      and(
-        eq(wishlistContributions.savingsGoalId, goalId),
-        eq(wishlistContributions.userId, userId),
-      ),
-    );
-  return toCents(row?.total ?? null);
-}
+import { getGoalTotals, goalTotals } from "./wishlist.queries";
 
 export default async function savingGoalsRoutes(app: FastifyInstance) {
   app.get(
@@ -48,7 +34,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       const rows = await db
         .select({
           goal: savingsGoals,
-          saved: sum(wishlistContributions.amount),
+          totals: goalTotals,
         })
         .from(savingsGoals)
         .leftJoin(
@@ -59,8 +45,8 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
         .groupBy(savingsGoals.id)
         .orderBy(savingsGoals.createdAt);
 
-      const goals = rows.map(({ goal, saved }) =>
-        toSavingsGoalWithProgress(goal, toCents(saved)),
+      const goals = rows.map(({ goal, totals }) =>
+        toSavingsGoalWithProgress(goal, totals),
       );
 
       return reply.send({ goals });
@@ -77,7 +63,7 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       const rows = await db
         .select({
           goal: savingsGoals,
-          saved: sum(wishlistContributions.amount),
+          totals: goalTotals,
         })
         .from(savingsGoals)
         .leftJoin(wishlistItems, eq(wishlistItems.savingsGoalId, savingsGoals.id))
@@ -96,8 +82,8 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
         .groupBy(savingsGoals.id)
         .orderBy(desc(savingsGoals.createdAt));
 
-      const goals = rows.map(({ goal, saved }) =>
-        toSavingsGoalWithProgress(goal, toCents(saved)),
+      const goals = rows.map(({ goal, totals }) =>
+        toSavingsGoalWithProgress(goal, totals),
       );
 
       return reply.send({ goals });
@@ -184,10 +170,10 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
           .send({ message: "Meta de ahorro no encontrada" });
       }
 
-      const savedCents = await getSavedCents(goal.id, userId);
+      const totals = await getGoalTotals(goal.id, userId);
 
       return reply.send({
-        goal: toSavingsGoalWithProgress(goal, savedCents),
+        goal: toSavingsGoalWithProgress(goal, totals),
       });
     },
   );
@@ -362,12 +348,12 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       if (!contribution) throw new Error("No se pudo registrar el aporte");
 
       // 4. Progreso actualizado de la meta
-      const savedCents = await getSavedCents(goal.id, userId);
+      const totals = await getGoalTotals(goal.id, userId);
 
       return reply.code(201).send({
         message: "Aporte registrado exitosamente",
         contribution: toPublicContribution(contribution),
-        goal: toSavingsGoalWithProgress(goal, savedCents),
+        goal: toSavingsGoalWithProgress(goal, totals),
       });
     },
   );
@@ -456,11 +442,11 @@ export default async function savingGoalsRoutes(app: FastifyInstance) {
       }
 
       // 4. Progreso actualizado (el monto pudo cambiar)
-      const savedCents = await getSavedCents(goal.id, userId);
+      const totals = await getGoalTotals(goal.id, userId);
 
       return reply.send({
         contribution: toPublicContribution(contribution),
-        goal: toSavingsGoalWithProgress(goal, savedCents),
+        goal: toSavingsGoalWithProgress(goal, totals),
       });
     },
   );

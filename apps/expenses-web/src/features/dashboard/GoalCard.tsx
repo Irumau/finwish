@@ -1,4 +1,4 @@
-import type { SavingsGoalView } from "@finwish/shared-types";
+import { goalForecast, type SavingsGoalView } from "@finwish/shared-types";
 import { APP_URLS } from "@finwish/account";
 import { Chip, formatMoney, SegmentedProgress } from "@finwish/ui";
 import { goalPercent } from "./goals";
@@ -7,6 +7,7 @@ import { Section, sectionCard } from "./Section";
 /** Nombre, avance y cuánto falta. Se usa en Inicio y al sumar un gasto evitado. */
 export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; currency: string }) {
   const percent = goalPercent(goal);
+  const forecast = goalForecast(goal, (amount) => formatMoney(amount, currency));
   return (
     <>
       <div className="flex items-start justify-between gap-2">
@@ -26,6 +27,7 @@ export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; curren
         {formatMoney(goal.saved, currency)} de {formatMoney(goal.targetAmount, currency)}
         {goal.reached ? "" : `. ${percent >= 70 ? "¡Solo te faltan" : "Te faltan"} ${formatMoney(goal.remaining, currency)}${percent >= 70 ? "!" : ""}`}
       </p>
+      {forecast.text ? <p className="text-sm font-bold text-ink">{forecast.text}</p> : null}
     </>
   );
 }

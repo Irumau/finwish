@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { createContributionSchema, parseAmount, type SavingsGoalView } from "@finwish/shared-types";
+import { createContributionSchema, goalForecast, parseAmount, type SavingsGoalView } from "@finwish/shared-types";
 import { APP_URLS } from "@finwish/account";
 import { errorMessage } from "@finwish/api-client";
 import { Button, ErrorText, Field, FormActions, formatMoney, LoadError, Sheet, TextInput } from "@finwish/ui";
@@ -12,7 +12,7 @@ const NOTE_PREFIX = "Gasto evitado";
 /** "Gasto evitado": lo que ibas a gastar y no gastaste pasa a una meta. Es una anotación, no mueve dinero. */
 export function AvoidedSheet({ currency, onClose }: { currency: string; onClose: () => void }) {
   const goals = useActiveGoals();
-  const [done, setDone] = useState<{ goal: SavingsGoalView; amount: string } | null>(null);
+  const [done, setDone] = useState<{ goal: SavingsGoalView; before: SavingsGoalView | undefined; amount: string } | null>(null);
 
   if (done) {
     return (
@@ -20,6 +20,7 @@ export function AvoidedSheet({ currency, onClose }: { currency: string; onClose:
         <div role="status" className="flex flex-col gap-2.5 rounded-card border-pop border-outline bg-surface p-3.5">
           <GoalProgress goal={done.goal} currency={currency} />
         </div>
+        <Sooner before={done.before} after={done.goal} />
         <Button onClick={onClose}>Listo</Button>
       </Sheet>
     );
@@ -50,6 +51,13 @@ export function AvoidedSheet({ currency, onClose }: { currency: string; onClose:
   );
 }
 
+/** "Antes llegabas en abril": el premio de no haber gastado. Solo si la fecha se adelantó de mes. */
+function Sooner({ before, after }: { before: SavingsGoalView | undefined; after: SavingsGoalView }) {
+  const was = before ? goalForecast(before, String).arrival : null;
+  const now = goalForecast(after, String).arrival;
+  return was && now && was !== now ? <p className="text-center font-bold text-ink">Antes llegabas {was}. ¡Lo adelantaste!</p> : null;
+}
+
 function AvoidedForm({
   goals,
   currency,
@@ -58,7 +66,7 @@ function AvoidedForm({
 }: {
   goals: SavingsGoalView[];
   currency: string;
-  onDone: (result: { goal: SavingsGoalView; amount: string }) => void;
+  onDone: (result: { goal: SavingsGoalView; before: SavingsGoalView | undefined; amount: string }) => void;
   onCancel: () => void;
 }) {
   const [amount, setAmount] = useState("");
@@ -81,7 +89,7 @@ function AvoidedForm({
       {
         onSuccess: ({ goal, contribution }) => {
           navigator.vibrate?.([12, 40, 24]);
-          onDone({ goal, amount: contribution.amount });
+          onDone({ goal, before: goals.find((g) => g.id === goalId), amount: contribution.amount });
         },
         onError: (e) => setFormError(errorMessage(e, "No se pudo sumar a la meta.")),
       },

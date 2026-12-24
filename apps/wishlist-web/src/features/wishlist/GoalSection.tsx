@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import {
   createContributionSchema,
   createSavingsGoalSchema,
+  goalForecast,
   type SavingsGoalView,
   type WishlistItemView,
   parseAmount,
@@ -186,6 +187,13 @@ export function GoalForm({
       <FormActions submit="Crear meta" busyLabel="Creando…" busy={create.isPending} onCancel={onDone} />
     </form>
   );
+}
+
+/** "A este ritmo llegás en marzo". Se recalcula con cada aporte. */
+export function GoalForecastNote({ goal, baseCurrency }: { goal: SavingsGoalView; baseCurrency: string }) {
+  const money = useDisplayMoney(baseCurrency);
+  const { text } = goalForecast(goal, money.format);
+  return text ? <p className="rounded-button bg-track px-3 py-2.5 text-sm font-bold text-ink">{text}</p> : null;
 }
 
 export function ContributionForm({

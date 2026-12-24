@@ -1,4 +1,5 @@
 import type { Product, RelatedOffer, SavingsGoal,WishlistContribution, WishlistItem } from "@finwish/database";
+import { monthlyPace } from "@finwish/shared-types";
 import { fromCents, toCents } from "../../lib/money";
 import { isDataImage, productImagePath } from "../../lib/product-image";
 import { convertCents } from "../currency/convert";
@@ -10,11 +11,13 @@ export function toPublicSavingsGoal(goal: SavingsGoal) {
   return rest;
 }
 
-/**
- * Meta de ahorro + su progreso. `savedCents` es la suma de sus aportes, en centavos
- * (el saldo no se guarda en la tabla: se calcula a partir de los aportes).
- */
-export function toSavingsGoalWithProgress(goal: SavingsGoal, savedCents: number) {
+/** Resumen de los aportes de una meta (ver `goalTotals`). */
+export type GoalTotals = { saved: string | null; recent: string | null; contributions: number; ageDays: number };
+
+/** Meta de ahorro + su progreso y su ritmo (el saldo no se guarda en la tabla: se calcula a partir de los aportes). */
+export function toSavingsGoalWithProgress(goal: SavingsGoal, totals: GoalTotals) {
+  const savedCents = toCents(totals.saved);
+  const pace = monthlyPace({ ...totals, recent: toCents(totals.recent) });
   const targetCents = toCents(goal.targetAmount);
 
   return {
@@ -22,6 +25,7 @@ export function toSavingsGoalWithProgress(goal: SavingsGoal, savedCents: number)
     saved: fromCents(savedCents),
     remaining: fromCents(Math.max(0, targetCents - savedCents)), // nunca negativo
     reached: savedCents >= targetCents,
+    monthlyPace: pace === null ? null : fromCents(pace),
   };
 }
 
@@ -79,7 +83,7 @@ type WishlistItemRow = {
   item: WishlistItem;
   product: Product;
   goal: SavingsGoal | null; // leftJoin: puede no haber meta vinculada
-  saved: string | null; // sum() de los aportes de la meta
+  totals: GoalTotals; // aportes de la meta
   savedPrice: string | null; // precio de la tienda cuando se guardó el deseo
 };
 
@@ -93,7 +97,7 @@ export function toWishlistItemView(
   userCurrency: string,
   rates: RatesSnapshot | null,
 ) {
-  const savedCents = toCents(row.saved);
+  const savedCents = toCents(row.totals.saved);
   const effective = resolvePrice(row.product, row.item, userCurrency);
   const productCurrency = effective.currency;
   const priceCents = effective.price ? toCents(effective.price) : null;
@@ -117,7 +121,7 @@ export function toWishlistItemView(
   return {
     ...toPublicWishlistItem(row.item),
     product: toPublicProduct(row.product),
-    goal: row.goal ? toSavingsGoalWithProgress(row.goal, savedCents) : null,
+    goal: row.goal ? toSavingsGoalWithProgress(row.goal, row.totals) : null,
     // El cliente muestra el formulario manual cuando `needsManualInput` es true y aún no hay precio
     needsManualInput: row.product.scrapeStatus === "NEEDS_MANUAL_INPUT" || row.product.scrapeStatus === "FAILED",
     priceSource: effective.source,

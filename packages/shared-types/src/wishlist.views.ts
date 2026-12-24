@@ -41,6 +41,8 @@ export const savingsGoalViewSchema = z.object({
   saved: money,
   remaining: money,
   reached: z.boolean(),
+  /** Cuánto se viene aportando por mes. null con menos de dos aportes. */
+  monthlyPace: money.nullable(),
 });
 
 export const manualDataViewSchema = z.object({

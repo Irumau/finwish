@@ -1,9 +1,26 @@
 import { db, savedPriceSql, users, products, savingsGoals, wishlistContributions, wishlistItems } from "@finwish/database";
-import { and, eq, sum } from "drizzle-orm";
-import { toWishlistItemView } from "./wishlist.mapper";
+import { PACE_DAYS } from "@finwish/shared-types";
+import { and, count, eq, sql, sum } from "drizzle-orm";
+import { toWishlistItemView, type GoalTotals } from "./wishlist.mapper";
 import type { RatesSnapshot } from "../currency/exchange-rate.provider";
 
 // Consultas compartidas por las rutas de wishlist (ítems y datos manuales).
+
+/** Lo que hace falta saber de los aportes de una meta: el total y el ritmo reciente. Va con un join a los aportes. */
+export const goalTotals = {
+  saved: sum(wishlistContributions.amount),
+  recent: sql<string | null>`sum(${wishlistContributions.amount}) filter (where ${wishlistContributions.contributionDate} >= now() - make_interval(days => ${PACE_DAYS}::int))`,
+  contributions: count(wishlistContributions.id),
+  ageDays: sql<number>`coalesce(extract(epoch from now() - min(${wishlistContributions.contributionDate})) / 86400, 0)`.mapWith(Number),
+};
+
+export async function getGoalTotals(goalId: string, userId: string): Promise<GoalTotals> {
+  const [row] = await db
+    .select(goalTotals)
+    .from(wishlistContributions)
+    .where(and(eq(wishlistContributions.savingsGoalId, goalId), eq(wishlistContributions.userId, userId)));
+  return row ?? { saved: null, recent: null, contributions: 0, ageDays: 0 };
+}
 
 /** Ítem + producto + meta (si hay) + ahorro de la meta. Falta .where() y .groupBy(). */
 export function itemsQuery() {
@@ -12,7 +29,7 @@ export function itemsQuery() {
       item: wishlistItems,
       product: products,
       goal: savingsGoals,
-      saved: sum(wishlistContributions.amount),
+      totals: goalTotals,
       savedPrice: savedPriceSql(),
     })
     .from(wishlistItems)

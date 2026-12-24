@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { isGoogleShoppingUrl, priceDropPercent, type WishlistItemView } from "@finwish/shared-types";
+import { goalForecast, isGoogleShoppingUrl, priceDropPercent, type WishlistItemView } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import {
   ArrowDownIcon,
@@ -26,7 +26,7 @@ import {
 import { ProductImage } from "../../components/ProductImage";
 import { TrafficLightSticker } from "../../components/TrafficLightSticker";
 import { EditItemForm } from "./EditItemForm";
-import { ContributionForm, ContributionList, GoalSheetBody } from "./GoalSection";
+import { ContributionForm, ContributionList, GoalSheetBody, GoalForecastNote } from "./GoalSection";
 import { ManualPriceForm } from "./ManualPriceForm";
 import { OffersSheet } from "./OffersSheet";
 import { PriceHistory } from "./PriceHistory";
@@ -35,7 +35,8 @@ import { useRemoveGoal } from "./goal-hooks";
 import { useDisplayMoney } from "./useDisplayMoney";
 
 /** Qué hoja está abierta. Todo lo que no cabe en la tarjeta se hace en una hoja, para que todas las tarjetas midan lo mismo. */
-type SheetName = "offers" | "purchase" | "options" | "remove" | "goal-create" | "contribute" | "history" | "price-history" | "edit" | "manual";
+type SheetName =
+  "offers" | "purchase" | "options" | "remove" | "goal-create" | "contribute" | "history" | "price-history" | "edit" | "manual";
 
 /**
  * Tarjeta de un deseo. Todas tienen el mismo tamaño y la misma estructura:
@@ -66,6 +67,8 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
   // Porcentaje solo para dibujar la barra; los importes se muestran tal cual llegan del API.
   const percent = goal ? Math.min(100, Math.round((Number(goal.saved) / Number(goal.targetAmount)) * 100)) : null;
 
+  const arrival = goal && !purchased ? goalForecast(goal, String).arrival : null;
+
   // Guardado desde una oferta: el enlace es la ficha de Google Shopping y el precio es el que se vio ese día
   const fromOffer = isGoogleShoppingUrl(product.url);
   const offerDay = product.lastScrapedAt
@@ -77,8 +80,8 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
     : fromOffer
       ? `Precio de la oferta${offerDay ? ` del ${offerDay}` : ""}`
       : product.currency && product.currency !== baseCurrency && product.currentPrice
-      ? `En la tienda: ${formatMoney(product.currentPrice, product.currency)}`
-      : null;
+        ? `En la tienda: ${formatMoney(product.currentPrice, product.currency)}`
+        : null;
 
   // Baja desde que se guardó, medida en la moneda de la tienda (el tipo de cambio no cuenta como oferta)
   const drop = purchased
@@ -93,22 +96,17 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
   const primary = purchased
     ? null
     : needsPrice
-    ? { label: "Cargar precio", open: "manual" as const }
-    : !goal && item.priceInBaseCurrency
-      ? { label: "Crear meta", open: "goal-create" as const }
-      : goal && goal.status === "ACTIVE" && !goal.reached
-        ? { label: "Aportar", open: "contribute" as const }
-        : goal?.reached
-          ? { label: "Marcar comprado", open: "purchase" as const }
-          : null;
+      ? { label: "Cargar precio", open: "manual" as const }
+      : !goal && item.priceInBaseCurrency
+        ? { label: "Crear meta", open: "goal-create" as const }
+        : goal && goal.status === "ACTIVE" && !goal.reached
+          ? { label: "Aportar", open: "contribute" as const }
+          : goal?.reached
+            ? { label: "Marcar comprado", open: "purchase" as const }
+            : null;
 
   const secondary = purchased ? null : needsPrice ? (
-    <Button
-      variant="plain"
-      className="w-full !px-2 text-sm"
-      disabled={retry.isPending}
-      onClick={() => retry.mutate(item.id)}
-    >
+    <Button variant="plain" className="w-full !px-2 text-sm" disabled={retry.isPending} onClick={() => retry.mutate(item.id)}>
       {retry.isPending ? "Leyendo…" : "Reintentar"}
     </Button>
   ) : canOffers ? (
@@ -150,9 +148,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
               Cancelar
             </Button>
           </div>
-          {update.isError ? (
-            <ErrorText>{errorMessage(update.error, "No se pudo guardar el cambio.")}</ErrorText>
-          ) : null}
+          {update.isError ? <ErrorText>{errorMessage(update.error, "No se pudo guardar el cambio.")}</ErrorText> : null}
         </div>
       ),
     },
@@ -167,7 +163,12 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
 
           <MenuList>
             {purchased ? null : (
-              <MenuRow icon={<PencilIcon />} label="Editar deseo" hint="Prioridad, precio, fecha y notas" onClick={() => setSheet("edit")} />
+              <MenuRow
+                icon={<PencilIcon />}
+                label="Editar deseo"
+                hint="Prioridad, precio, fecha y notas"
+                onClick={() => setSheet("edit")}
+              />
             )}
             {item.priceSource === "SCRAPED" ? (
               <MenuRow
@@ -178,7 +179,12 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
               />
             ) : null}
             {goal ? (
-              <MenuRow icon={<CoinsIcon />} label="Ver aportes" hint="Lo que ahorraste para este deseo" onClick={() => setSheet("history")} />
+              <MenuRow
+                icon={<CoinsIcon />}
+                label="Ver aportes"
+                hint="Lo que ahorraste para este deseo"
+                onClick={() => setSheet("history")}
+              />
             ) : null}
             {isManual && !purchased ? (
               <MenuRow icon={<TagIcon />} label="Editar precio" hint="Lo cargaste a mano" onClick={() => setSheet("manual")} />
@@ -258,12 +264,20 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
     contribute: {
       title: "Aportar a tu meta",
       body: goal ? (
-        <ContributionForm goalId={goal.id} remaining={goal.remaining} baseCurrency={baseCurrency} onDone={close} />
+        <>
+          <GoalForecastNote goal={goal} baseCurrency={baseCurrency} />
+          <ContributionForm goalId={goal.id} remaining={goal.remaining} baseCurrency={baseCurrency} onDone={close} />
+        </>
       ) : null,
     },
     history: {
       title: "Aportes de tu meta",
-      body: goal ? <ContributionList goalId={goal.id} baseCurrency={baseCurrency} /> : null,
+      body: goal ? (
+        <>
+          <GoalForecastNote goal={goal} baseCurrency={baseCurrency} />
+          <ContributionList goalId={goal.id} baseCurrency={baseCurrency} />
+        </>
+      ) : null,
     },
     "price-history": {
       title: "Historial de precio",
@@ -317,7 +331,7 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
           <>
             <SegmentedProgress percent={percent} small label={`Ahorro de ${goal.name}`} />
             <p className="truncate text-xs font-semibold text-muted">
-              {goal.reached ? "¡Meta alcanzada!" : `${percent}% ahorrado`}
+              {goal.reached ? "¡Meta alcanzada!" : `${percent}% ahorrado${arrival ? `, llegás ${arrival}` : ""}`}
             </p>
           </>
         ) : (

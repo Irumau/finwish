@@ -15,3 +15,4 @@ export * from './finance.views';
 export * from './dates';
 export * from './recurring';
 export * from './budget';
+export * from './goal-forecast';
