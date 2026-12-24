@@ -10,6 +10,10 @@ describe("ayudante de la PC", () => {
       assert.notEqual(knownStore(url), null, url);
     }
   });
+  it("abre los enlaces de Compartir", () => {
+    assert.equal(knownStore("https://meli.la/327v1nr"), "meli.la");
+    assert.equal(knownStore("https://meli.la.otro.com/327v1nr"), null);
+  });
   it("no abre páginas desconocidas ni las que imitan a una tienda", () => {
     for (const url of [
       "https://mercadolibre.com.ar.otro.com/x",

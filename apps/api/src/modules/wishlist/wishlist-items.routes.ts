@@ -6,6 +6,7 @@ import {
   createWishlistItemSchema,
   idParamSchema,
   listWishlistItemsQuerySchema,
+  resolveShortLink,
   updateWishlistItemSchema,
 } from "@finwish/shared-types";
 import { normalizeUrl, hashUrl } from "../../lib/url";
@@ -43,8 +44,11 @@ export default async function wishlistItemsRoutes(app: FastifyInstance) {
       } catch {
         return reply.code(400).send({ message: "URL no válida" });
       }
-      const urlHash = hashUrl(normalizedUrl);
       if (!(await withinDailyLimit("products", userId, PRODUCTS_PER_DAY))) return reply.code(429).send(TOO_MANY_PRODUCTS);
+      // Enlace de "Compartir" (meli.la): se guarda la dirección real, así el mismo producto no queda repetido.
+      // Si no se puede averiguar, queda el corto y lo termina de leer el ayudante de la PC.
+      normalizedUrl = (await resolveShortLink(url)) ?? normalizedUrl;
+      const urlHash = hashUrl(normalizedUrl);
 
       // 2. Moneda base del usuario
       const userCurrency = await getUserCurrency(userId);

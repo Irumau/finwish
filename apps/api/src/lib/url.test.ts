@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { googleShoppingKey, isGoogleShoppingUrl } from "@finwish/shared-types";
+import { googleShoppingKey, isGoogleShoppingUrl, resolveShortLink } from "@finwish/shared-types";
 import { hashProductUrl, hashUrl, normalizeUrl } from "./url";
 
 describe("normalizeUrl: Amazon", () => {
@@ -115,5 +115,56 @@ describe("Google Shopping", () => {
   it("las URL de otras tiendas conservan su hash de siempre", () => {
     const url = "https://www.amazon.com/dp/B0CHHSFMRL";
     assert.equal(hashProductUrl(url), hashUrl(normalizeUrl(url)));
+  });
+});
+
+describe("enlaces cortos", () => {
+  /** Tienda falsa: cada dirección redirige a la siguiente. Guarda lo que se le pidió. */
+  const fake = (routes: Record<string, string | null>) => {
+    const asked: string[] = [];
+    const request = (async (url: string) => {
+      asked.push(url);
+      const to = routes[url];
+      return to ? new Response(null, { status: 302, headers: { location: to } }) : new Response("x", { status: 403 });
+    }) as unknown as typeof fetch;
+    return { asked, request };
+  };
+  const short = "https://meli.la/327v1nr";
+  const target = "https://www.mercadolibre.com.ar/p/MLA48992147?matt_tool=1&pdp_filters=item_id%3AMLA2513383298";
+  const product = "https://www.mercadolibre.com.ar/p/MLA48992147";
+
+  it("averigua el producto sin abrir su página", async () => {
+    const { asked, request } = fake({ [short]: target });
+    assert.equal(await resolveShortLink(short, request), product);
+    assert.deepEqual(asked, [short]);
+  });
+  it("también si Mercado Libre manda primero a su verificación", async () => {
+    const { request } = fake({ [short]: `https://www.mercadolibre.com.ar/gz/account-verification?go=${encodeURIComponent(target)}` });
+    assert.equal(await resolveShortLink(short, request), product);
+  });
+  it("Amazon", async () => {
+    const { request } = fake({ "https://a.co/d/abc123": "https://www.amazon.com/dp/B0CHHSFMRL?ref=x" });
+    assert.equal(await resolveShortLink("https://a.co/d/abc123", request), "https://www.amazon.com/dp/B0CHHSFMRL");
+  });
+  it("nunca sale de las tiendas conocidas", async () => {
+    for (const to of ["https://malo.com/p/MLA1", "http://169.254.169.254/p/MLA1", "https://127.0.0.1/", "https://mercadolibre.com.ar.malo.com/p/MLA1", "https://www.mercadolibre.com.ar@malo.com/p/MLA1", "https://www.mercadolibre.com.ar/gz/account-verification?go=https%3A%2F%2Fmalo.com%2Fp%2FMLA1"]) {
+      const { asked, request } = fake({ [short]: to });
+      assert.equal(await resolveShortLink(short, request), null, to);
+      assert.ok(asked.every((url) => new URL(url).hostname === "meli.la" || new URL(url).hostname === "www.mercadolibre.com.ar"), to);
+    }
+  });
+  it("si no redirige, da vueltas o falla, devuelve null", async () => {
+    assert.equal(await resolveShortLink(short, fake({}).request), null);
+    assert.equal(await resolveShortLink(short, fake({ [short]: short }).request), null);
+    assert.equal(await resolveShortLink(short, (async () => { throw new Error("red"); }) as unknown as typeof fetch), null);
+  });
+  it("un enlace común ni se consulta", async () => {
+    const { asked, request } = fake({});
+    assert.equal(await resolveShortLink("https://www.mercadolibre.com.ar/x/p/MLA1", request), null);
+    assert.equal(asked.length, 0);
+  });
+  it("la ficha de catálogo es la misma con o sin el nombre", () => {
+    assert.equal(normalizeUrl("https://www.mercadolibre.com.ar/escritorio-gamer/p/MLA48992147?x=1#y"), product);
+    assert.equal(normalizeUrl(product), product);
   });
 });

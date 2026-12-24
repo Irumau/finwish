@@ -1,3 +1,5 @@
+import { isShortLink } from "@finwish/shared-types";
+
 /**
  * Tiendas que el ayudante abre en la PC. Es una lista cerrada a propósito: los enlaces los pega cualquier usuario, y
  * esta computadora no debe abrir páginas desconocidas. Temu no está: siempre muestra un captcha.
@@ -12,6 +14,7 @@ export function knownStore(rawUrl: string): string | null {
   try {
     const url = new URL(rawUrl);
     if (url.protocol !== "https:" || url.port !== "") return null;
+    if (isShortLink(rawUrl)) return url.hostname.replace(/^www\./, ""); // redirige a una de esas tiendas
     return STORES.some((store) => store.test(url.hostname)) ? url.hostname.replace(/^www\./, "") : null;
   } catch {
     return null;

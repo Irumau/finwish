@@ -9,6 +9,7 @@ const TRACKING_PARAMS =
 const AMAZON_HOST = /(^|\.)amazon\.[a-z.]+$/i;
 const AMAZON_ASIN = /\/(?:dp|gp\/product|gp\/aw\/d|product)\/([A-Z0-9]{10})(?=[/?#]|$)/i;
 const MERCADOLIBRE_HOST = /(^|\.)(mercadolibre|mercadolivre)\.[a-z.]+$/i;
+const MERCADOLIBRE_CATALOG = /\/p\/(ML[A-Z]\d+)\/?$/i;
 const ALIEXPRESS_HOST = /(^|\.)aliexpress\.(com|us)$/i;
 const ALIEXPRESS_ITEM = /\/item\/(\d+)\.html/i;
 const SHEIN_HOST = /(^|\.)shein\.[a-z.]+$/i;
@@ -64,7 +65,8 @@ export function productIdentity(raw: string): string {
  * lugares (con parámetros de seguimiento, otro idioma, otro orden) debe dar la MISMA URL.
  *
  *  - Amazon: se reduce a `https://<host>/dp/<ASIN>` (el resto del enlace es ruido y recomendaciones).
- *  - Mercado Libre: se descarta todo el query (es solo seguimiento y posición en el listado).
+ *  - Mercado Libre: se descarta todo el query (es solo seguimiento y posición en el listado); la ficha de catálogo
+ *    queda en `https://<host>/p/<id>`.
  *  - AliExpress: `https://www.aliexpress.com/item/<id>.html`.
  *  - Shein: `https://<host>/<slug>-p-<id>.html` (el query y el "-cat-" son seguimiento; cada color es otro ID).
  *  - Temu: `https://www.temu.com/<país>/goods.html?goods_id=<id>` (los enlaces compartidos arrastran decenas de parámetros).
@@ -108,7 +110,12 @@ export function normalizeProductUrl(raw: string): string {
     return url.toString();
   }
 
-  if (MERCADOLIBRE_HOST.test(url.hostname)) url.search = "";
+  if (MERCADOLIBRE_HOST.test(url.hostname)) {
+    // La ficha de catálogo es la misma con o sin el nombre delante (los enlaces de la app vienen sin él)
+    const id = MERCADOLIBRE_CATALOG.exec(url.pathname)?.[1];
+    if (id) return `https://${url.hostname}/p/${id.toUpperCase()}`;
+    url.search = "";
+  }
 
   for (const key of [...url.searchParams.keys()]) {
     if (TRACKING_PARAMS.test(key)) url.searchParams.delete(key);
@@ -118,4 +125,70 @@ export function normalizeProductUrl(raw: string): string {
     url.pathname = url.pathname.slice(0, -1);
   }
   return url.toString();
+}
+
+// ---------- Enlaces cortos ----------
+
+/** Terminación completa (.com, .es, .com.ar, .co.uk): "mercadolibre.com.otro.com" no es Mercado Libre. */
+const STORE_DOMAIN = /^(?:[a-z0-9-]+\.)*(?:mercadoli[bv]re|amazon)\.(?:com|com\.[a-z]{2}|co\.[a-z]{2}|[a-z]{2})$/i;
+const SHORT_HOSTS = new Set(["meli.la", "a.co", "amzn.to", "amzn.eu"]);
+const MERCADOLIBRE_PRODUCT = /\/(?:p|up)\/ML[A-Z]U?\d+|\/ML[A-Z]-\d+/i;
+
+const parseHttps = (raw: string, base?: string): URL | null => {
+  try {
+    const url = new URL(raw, base);
+    return url.protocol === "https:" && url.port === "" && !url.username && !url.password ? url : null;
+  } catch {
+    return null;
+  }
+};
+
+/** ¿Es un enlace de los que arma el botón "Compartir" de la app de Mercado Libre o de Amazon? No dice cuál es el producto. */
+export function isShortLink(raw: string): boolean {
+  const url = parseHttps(raw.replace(/^http:/i, "https:"));
+  if (!url) return false;
+  return SHORT_HOSTS.has(url.hostname) || (STORE_DOMAIN.test(url.hostname) && MERCADOLIBRE_HOST.test(url.hostname) && url.pathname.startsWith("/sec/"));
+}
+
+function productAddress(url: URL): string | null {
+  if (!STORE_DOMAIN.test(url.hostname)) return null;
+  const known = MERCADOLIBRE_HOST.test(url.hostname) ? MERCADOLIBRE_PRODUCT.test(url.pathname) : AMAZON_ASIN.test(url.pathname);
+  if (known) return normalizeProductUrl(url.toString());
+  // Mercado Libre puede mandar primero a su verificación, con el producto como destino: alcanza con leer la dirección
+  const next = url.pathname === "/gz/account-verification" ? parseHttps(url.searchParams.get("go") ?? "") : null;
+  return next && next.pathname !== url.pathname ? productAddress(next) : null;
+}
+
+/**
+ * Dirección real del producto detrás de un enlace corto, o null si no se pudo averiguar. Solo mira a dónde redirige: no
+ * abre la página del producto. Nunca sale de las tiendas conocidas, así que sirve aunque el enlace lo escriba cualquiera.
+ */
+export async function resolveShortLink(raw: string, request: typeof fetch = fetch, timeoutMs = 5_000): Promise<string | null> {
+  if (!isShortLink(raw)) return null;
+  const signal = AbortSignal.timeout(timeoutMs);
+  let current = parseHttps(raw.replace(/^http:/i, "https:"));
+  try {
+    for (let hop = 0; current && hop < 4; hop++) {
+      const response = await request(current.toString(), {
+        redirect: "manual",
+        signal,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+          Accept: "text/html",
+          "Accept-Language": "es-AR,es;q=0.9",
+        },
+      });
+      await response.body?.cancel();
+      const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+      const next = location ? parseHttps(location, current.toString()) : null;
+      if (!next) return null;
+      const product = productAddress(next);
+      if (product) return product;
+      if (!isShortLink(next.toString()) && !STORE_DOMAIN.test(next.hostname)) return null;
+      current = next;
+    }
+  } catch {
+    /* sin conexión o sin respuesta a tiempo: se sigue con el enlace como vino */
+  }
+  return null;
 }
