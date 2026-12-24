@@ -1,5 +1,5 @@
 import type { BudgetSettings, FinanceSummary } from "@finwish/shared-types";
-import { Section, sectionCard } from "../dashboard/Section";
+import { EmptySection, Section, sectionCard } from "../dashboard/Section";
 import { byUse, CapRow } from "./CapRow";
 import { GuideBars } from "./GuideBars";
 import { useCaps } from "./hooks";
@@ -13,9 +13,9 @@ export function BudgetCard({ settings, month }: { settings: BudgetSettings; mont
 
   if (settings.mode === "LIGHT") {
     return (
-      <Section title="Presupuesto" link={{ to: page, label: "Elegir" }}>
-        <p className="text-sm text-muted">Repartí tus ingresos o ponele un tope a lo que quieras cuidar.</p>
-      </Section>
+      <EmptySection title="Presupuesto" action={{ to: page, label: "Elegir mi presupuesto" }}>
+        Repartí tus ingresos o ponele un tope a lo que quieras cuidar.
+      </EmptySection>
     );
   }
   if (settings.mode === "GUIDED") {
@@ -32,6 +32,13 @@ export function BudgetCard({ settings, month }: { settings: BudgetSettings; mont
     );
   }
   const items = caps.data ? byUse(caps.data.budgets) : [];
+  if (caps.data && items.length === 0) {
+    return (
+      <EmptySection title="Presupuesto" action={{ to: page, label: "Poner mi primer tope" }}>
+        Elegí una categoría y hasta cuánto querés gastar por mes.
+      </EmptySection>
+    );
+  }
   return (
     <Section title="Presupuesto" link={{ to: page, label: items.length > SHOWN ? `Ver los ${items.length}` : "Ver" }}>
       {items.length > 0 ? (
@@ -40,8 +47,6 @@ export function BudgetCard({ settings, month }: { settings: BudgetSettings; mont
             <CapRow key={cap.id} cap={cap} currency={month.currency} />
           ))}
         </ul>
-      ) : caps.data ? (
-        <p className="text-sm text-muted">Poné tu primer tope y seguilo desde acá.</p>
       ) : null}
     </Section>
   );

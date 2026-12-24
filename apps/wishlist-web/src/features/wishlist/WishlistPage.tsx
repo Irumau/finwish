@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { WishlistItemView } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
-import { Button, EmptyState, LoadError, PageHeader, SegmentedTabs } from "@finwish/ui";
+import { Button, EmptyState, LoadError, PageHeader, PlusIcon, SegmentedTabs } from "@finwish/ui";
 import { AppShell, useAuth } from "@finwish/account";
 import { AddItemForm } from "./AddItemForm";
 import { CurrencyViewer, RatesCredit } from "./CurrencyViewer";
@@ -64,7 +64,11 @@ export function WishlistPage() {
           <LoadError onRetry={() => void refetch()}>{errorMessage(error, "No se pudo cargar tu wishlist.")}</LoadError>
         ) : all.length === 0 ? (
           <EmptyState title="Todavía no guardaste nada.">
-            Pegá el enlace de un producto arriba y lo seguimos por vos.
+            <p>Pegá el enlace de algo que quieras comprar. Seguimos su precio y le podés poner una meta de ahorro.</p>
+            <Button variant="plain" className="mt-4" onClick={() => document.getElementById("add-url")?.focus()}>
+              <PlusIcon strokeWidth={3} />
+              Agregar mi primer deseo
+            </Button>
           </EmptyState>
         ) : (
           <>

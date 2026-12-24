@@ -2,7 +2,7 @@ import { goalForecast, type SavingsGoalView } from "@finwish/shared-types";
 import { appHref } from "@finwish/account";
 import { Chip, formatMoney, SegmentedProgress } from "@finwish/ui";
 import { goalPercent } from "./goals";
-import { Section, sectionCard } from "./Section";
+import { EmptySection, Section, sectionCard } from "./Section";
 
 /** Nombre, avance y cuánto falta. Se usa en Inicio y al sumar un gasto evitado. */
 export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; currency: string }) {
@@ -36,9 +36,9 @@ export function GoalProgress({ goal, currency }: { goal: SavingsGoalView; curren
 export function NearestGoalCard({ goal, currency }: { goal: SavingsGoalView | undefined; currency: string }) {
   if (!goal) {
     return (
-      <Section title="Ponele una meta a tu ahorro" link={{ to: appHref("wishlist"), label: "Wishlist" }}>
-        <p className="text-sm text-muted">Creala en un deseo de tu Wishlist y acá vas a ver cuánto te falta.</p>
-      </Section>
+      <EmptySection title="Ponele una meta a tu ahorro" action={{ to: appHref("wishlist"), label: "Ir a mi Wishlist" }}>
+        Elegí algo que quieras comprar, creale una meta y acá vas a ver cuánto te falta.
+      </EmptySection>
     );
   }
   return (

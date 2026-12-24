@@ -17,7 +17,10 @@ export function Button({
   return <button type="button" className={`${base} ${styles} ${className}`} {...props} />;
 }
 
+/** Aspecto de botón para el `Link` del router, que no puede vivir en este paquete. */
+export const linkButtonClass = `${base} bg-surface text-ink shadow-pop-sm`;
+
 /** Enlace con aspecto de botón (por ejemplo "Ver en la tienda"). */
 export function LinkButton({ className = "", ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return <a className={`${base} bg-surface text-ink shadow-pop-sm ${className}`} {...props} />;
+  return <a className={`${linkButtonClass} ${className}`} {...props} />;
 }
