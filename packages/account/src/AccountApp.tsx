@@ -6,6 +6,7 @@ import { api } from "./api";
 import { AppContext, type AppName } from "./apps";
 import { AuthPage } from "./auth/AuthPage";
 import { ForgotPasswordPage } from "./auth/ForgotPasswordPage";
+import { RegionPage } from "./auth/RegionPage";
 import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { VerifyEmailPage } from "./auth/VerifyEmailPage";
 import { ProfilePage } from "./profile/ProfilePage";
@@ -17,6 +18,7 @@ import { useAuth } from "./store";
  */
 export function AccountApp({ app, children }: { app: AppName; children: ReactNode }) {
   const status = useAuth((s) => s.status);
+  const user = useAuth((s) => s.user);
   const setSession = useAuth((s) => s.setSession);
   const clear = useAuth((s) => s.clear);
   const queryClient = useQueryClient();
@@ -44,6 +46,9 @@ export function AccountApp({ app, children }: { app: AppName; children: ReactNod
       </div>
     );
   }
+
+  // En cualquiera de las dos apps y aunque recargue: hasta que elija, no hay otra pantalla
+  if (status === "authenticated" && user && !user.regionConfirmed) return <RegionPage user={user} />;
 
   return (
     <AppContext value={app}>

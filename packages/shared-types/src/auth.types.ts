@@ -97,6 +97,7 @@ export const userSchema = createUserSchema
     id: z.uuid(),
     emailVerified: z.boolean(),
     hasPassword: z.boolean(), // false en las cuentas que entran solo con Google (no se manda el hash, solo si existe)
+    regionConfirmed: z.boolean(), // false = todavía no eligió país y moneda: tiene los de fábrica
     avatarUrl: z.url().nullable(), // foto de perfil; null = se muestran las iniciales
     priceAlertsEmail: z.boolean(), // recibe por correo las bajas de precio de sus deseos
     createdAt: z.iso.datetime().nullable(),

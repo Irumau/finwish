@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
 import { Avatar, Button, Notice, PageHeader, PencilIcon, Sheet, ThemeChoice } from "@finwish/ui";
 import { AppShell } from "../AppShell";
 import { COUNTRY_NAMES } from "../countries";
@@ -18,9 +17,7 @@ type SheetName = "avatar" | "name" | "region" | "email" | "password" | "create-p
 export function ProfilePage() {
   const user = useAuth((s) => s.user);
   const [leaving, setLeaving] = useState(false);
-  // Cuenta recién creada con Google: se abre la edición para que confirme país y moneda antes de cargar montos.
-  const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome === true;
-  const [sheet, setSheet] = useState<SheetName | null>(welcome ? "region" : null);
+  const [sheet, setSheet] = useState<SheetName | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   if (!user) return null;
 
@@ -75,9 +72,6 @@ export function ProfilePage() {
       />
 
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-5">
-        {welcome && !saved ? (
-          <Notice tone="ok">¡Bienvenido a FinWish! Confirmá tu país y tu moneda: cuando guardes montos, la moneda ya no se puede cambiar.</Notice>
-        ) : null}
         {saved ? <Notice tone="ok">{saved}</Notice> : null}
 
         <dl className="flex flex-col rounded-card border-pop border-outline bg-surface px-4 py-1 shadow-pop">

@@ -80,9 +80,8 @@ export function GoogleButton({
             try {
               const session = await api.auth.google({ credential });
               setSession({ accessToken: session.accessToken, user: session.user });
-              // Cuenta nueva: se la lleva al perfil para que confirme país y moneda antes de cargar nada.
-              if (session.isNewUser) navigate("/perfil", { replace: true, state: { welcome: true } });
-              else navigate("/", { replace: true });
+              // A una cuenta nueva `AccountApp` le pregunta primero el país y la moneda
+              navigate("/", { replace: true });
             } catch (e) {
               onError(errorMessage(e, "No se pudo entrar con Google."));
             }

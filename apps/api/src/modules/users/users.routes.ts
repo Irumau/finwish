@@ -303,6 +303,8 @@ export default async function userRoutes(app: FastifyInstance) {
         .update(users)
         .set({
           ...result.data,
+          // Mandar el país es elegirlo, aunque sea el mismo que ya tenía
+          ...(result.data.countryCode && { regionConfirmedAt: new Date() }),
           updatedAt: new Date(),
         })
         .where(eq(users.id, userId))

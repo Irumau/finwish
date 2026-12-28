@@ -8,6 +8,7 @@ export function toPublicUser(user: UserRow) {
     ...user,
     emailVerified: user.emailVerifiedAt != null,
     hasPassword: user.passwordHash != null,
+    regionConfirmed: user.regionConfirmedAt != null,
     createdAt: user.createdAt?.toISOString() ?? null,
     updatedAt: user.updatedAt?.toISOString() ?? null,
   });

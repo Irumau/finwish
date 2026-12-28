@@ -55,6 +55,7 @@ export default async function authRoutes(app: FastifyInstance) {
             lastName: lastName,
             currencyCode: currencyCode,
             countryCode: countryCode,
+            regionConfirmedAt: countryCode && currencyCode ? new Date() : null,
           })
           .returning();
 

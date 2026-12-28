@@ -6,12 +6,13 @@ import {
   SUPPORTED_COUNTRIES,
   createUserSchema,
   loginUserSchema,
+  type SupportedCountry,
 } from "@finwish/shared-types";
 import { ApiError, errorMessage } from "@finwish/api-client";
 import { Button, Field, fieldErrors, Notice, PasswordInput, SegmentedTabs, Select, TextInput } from "@finwish/ui";
 import { AuthHero } from "./AuthHero";
 import { GoogleButton } from "./GoogleButton";
-import { COUNTRY_NAMES } from "../countries";
+import { COUNTRY_CURRENCY, COUNTRY_NAMES, guessCountry } from "../countries";
 import { api } from "../api";
 import { useAuth } from "../store";
 
@@ -37,14 +38,14 @@ export function AuthPage() {
     useAuth.getState().clearExit();
   }, []);
   const [mode, setMode] = useState<Mode>("login");
-  const [values, setValues] = useState({
+  const [values, setValues] = useState(() => ({
     email: arrived?.email ?? "",
     password: "",
     firstName: "",
     lastName: "",
-    currencyCode: "ARS",
-    countryCode: "AR",
-  });
+    currencyCode: COUNTRY_CURRENCY[guessCountry()] as string,
+    countryCode: guessCountry() as string,
+  }));
   const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -190,7 +191,14 @@ export function AuthPage() {
             {mode === "register" ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="País" htmlFor="countryCode">
-                  <Select id="countryCode" value={values.countryCode} onChange={(e) => set("countryCode")(e.target.value)}>
+                  <Select
+                    id="countryCode"
+                    value={values.countryCode}
+                    onChange={(e) => {
+                      set("countryCode")(e.target.value);
+                      set("currencyCode")(COUNTRY_CURRENCY[e.target.value as SupportedCountry]);
+                    }}
+                  >
                     {SUPPORTED_COUNTRIES.map((code) => (
                       <option key={code} value={code}>
                         {COUNTRY_NAMES[code] ?? code}

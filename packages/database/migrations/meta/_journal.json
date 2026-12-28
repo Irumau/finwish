@@ -106,6 +106,13 @@
       "when": 1798480560355,
       "tag": "0014_numerous_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798481209361,
+      "tag": "0015_wealthy_hercules",
+      "breakpoints": true
     }
   ]
 }

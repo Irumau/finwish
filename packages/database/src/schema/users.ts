@@ -19,6 +19,8 @@ export const users = pgTable(
     // Moneda base (ISO 4217) y país (ISO 3166): definen conversiones y tiendas prioritarias.
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
     countryCode: varchar('country_code', { length: 2 }).notNull().default('US'),
+    // null = país y moneda son los de fábrica: la app se los pregunta antes de dejar cargar montos (cuentas de Google).
+    regionConfirmedAt: timestamp('region_confirmed_at', { withTimezone: true }),
     // null = el correo todavía no se verificó con el código. Sin verificar no se puede iniciar sesión.
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     // Avisos de baja de precio por correo. Se apagan desde el perfil.
