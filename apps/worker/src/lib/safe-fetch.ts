@@ -172,6 +172,7 @@ function mapAxiosError(error: unknown): FetchError {
 export type FetchHtmlOptions = {
   allowPrivateHosts: boolean;
   timeoutMs?: number;
+  /** Por defecto 4 MB: las páginas de Amazon pasan los 2 MB. Más no, por la memoria del servidor gratis. */
   maxBytes?: number;
   maxRedirects?: number;
 };
@@ -180,7 +181,7 @@ export async function fetchHtml(
   rawUrl: string,
   options: FetchHtmlOptions,
 ): Promise<{ html: string; finalUrl: string }> {
-  const { allowPrivateHosts, timeoutMs = 10_000, maxBytes = 2_000_000, maxRedirects = 3 } = options;
+  const { allowPrivateHosts, timeoutMs = 10_000, maxBytes = 4_000_000, maxRedirects = 3 } = options;
   const pool = allowPrivateHosts ? agents.permissive : agents.strict;
 
   let current: URL;

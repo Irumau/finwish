@@ -7,7 +7,8 @@ import { env } from "../config/env";
 import { FetchError } from "../lib/safe-fetch";
 import { enqueueRelatedProducts } from "../queues/related-products.queue";
 import { scrapeCascade } from "../scrapers/cascade";
-import { scrapeLevel1, type ScrapeData } from "../scrapers/level1-http.scraper";
+import { scrapeLevel1 } from "../scrapers/level1";
+import type { ScrapeData } from "../scrapers/level1-http.scraper";
 import { scrapeLevel2, type Need } from "../scrapers/level2";
 import { level2Slots } from "../scrapers/level2-slots";
 import { canHandOver, checkHelper, handOver } from "./helper-handover";
@@ -93,6 +94,9 @@ export async function processUrlScrape(job: Job<UrlScrapeJobData>) {
   return { status, source: data.source };
 }
 
+/** Un re-chequeo que no salió no es un error: el precio guardado sigue, y el ayudante de la PC lo vuelve a intentar. */
+const later = (url: string) => (canHandOver(url) ? ": queda para el ayudante" : ": se vuelve a probar mañana");
+
 /**
  * Re-chequeo diario (lo programa el cron `price-check`). Solo actualiza el precio si la tienda
  * lo entregó; ante cualquier fallo el producto queda exactamente como estaba.
@@ -107,14 +111,14 @@ async function processRecheck(job: Job<UrlScrapeJobData>, product: Product) {
     const transient = error instanceof FetchError ? error.transient : true;
     if (transient && !isLastAttempt) throw error; // BullMQ reintenta con backoff
     const reason = error instanceof Error ? error.message : String(error);
-    console.warn(`[recheck] ${product.url} sin cambios (${reason})`);
+    console.warn(`[recheck] ${product.url} sin cambios (${reason})${later(product.url)}`);
     await trySendPriceAlerts(product.id); // el precio pudo haberlo actualizado el ayudante de la PC, que no manda correos
     return { status: "UNCHANGED", reason };
   }
 
   const { price, currency } = data;
   if (price === undefined || currency === undefined) {
-    console.warn(`[recheck] ${product.url} sin cambios (la tienda no entregó precio)`);
+    console.warn(`[recheck] ${product.url} sin cambios (la tienda no entregó precio)${later(product.url)}`);
     await trySendPriceAlerts(product.id);
     return { status: "UNCHANGED", reason: "sin precio" };
   }

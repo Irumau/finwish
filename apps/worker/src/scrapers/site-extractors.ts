@@ -40,7 +40,9 @@ const AMAZON_PRICE_SELECTORS = [
   "#apex_desktop .a-price:not(.a-text-price) .a-offscreen",
   "#priceblock_dealprice",
   "#priceblock_ourprice",
-  ".a-price:not(.a-text-price) .a-offscreen",
+  // Solo las columnas del producto: en toda la página hay precios de otros productos (sugeridos, patrocinados)
+  "#rightCol .a-price:not(.a-text-price) .a-offscreen",
+  "#centerCol .a-price:not(.a-text-price) .a-offscreen",
 ];
 
 export function extractAmazon($: CheerioRoot, pageUrl: string): Extracted {

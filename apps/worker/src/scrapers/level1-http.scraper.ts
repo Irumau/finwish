@@ -1,7 +1,4 @@
 import * as cheerio from "cheerio";
-import { FetchError, fetchHtml, type FetchHtmlOptions } from "../lib/safe-fetch";
-import { withTimeLimit } from "../lib/time-limit";
-import { isChallengeUrl } from "./blocked-page";
 import { extractIdentifiers } from "./identifiers";
 
 /**
@@ -252,10 +249,3 @@ function isJunkTitle(title: string, hostname: string): boolean {
 /** Éxito del nivel 1 = título, precio y moneda (TRD: sin ellos se escala al nivel 2). */
 export const isComplete = (data: ScrapeData) =>
   data.title !== undefined && data.price !== undefined && data.currency !== undefined;
-
-export async function scrapeLevel1(url: string, options: FetchHtmlOptions): Promise<ScrapeData> {
-  const { html, finalUrl } = await fetchHtml(url, options);
-  // Redirigido a una verificación anti-bot (Shein, Amazon...): se trata como bloqueo para que escale al nivel 2.
-  if (isChallengeUrl(finalUrl)) throw new FetchError("La tienda pidió una verificación anti-bot", "http", 403);
-  return withTimeLimit(() => parseProductHtml(html, finalUrl));
-}
