@@ -16,6 +16,8 @@ import {
   ratesResponseSchema,
   userSchema,
   wishlistItemResponseSchema,
+  notificationsResponseSchema,
+  type NotificationIdsInput,
   type AdoptOfferInput,
   type ChangeEmailInput,
   type ChangePasswordInput,
@@ -283,6 +285,13 @@ export function createApiClient(options: ApiClientOptions) {
         request(`/wishlist/savings-goals/${id}/contributions`, addContributionResponseSchema, { method: "POST", body: input }),
       removeContribution: (goalId: string, contributionId: string) =>
         requestVoid(`/wishlist/savings-goals/${goalId}/contributions/${contributionId}`, { method: "DELETE" }),
+    },
+    notifications: {
+      /** Avisos de precio, del más nuevo al más viejo. */
+      list: () => request("/notifications", notificationsResponseSchema),
+      markRead: (input: NotificationIdsInput) => requestVoid("/notifications/read", { method: "POST", body: input }),
+      /** Los saca de la bandeja. */
+      dismiss: (input: NotificationIdsInput) => requestVoid("/notifications/dismiss", { method: "POST", body: input }),
     },
     wishlist: {
       list: () => request("/wishlist/items", listWishlistItemsResponseSchema),

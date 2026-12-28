@@ -3,6 +3,7 @@ import type { WishlistItemView } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
 import { Button, EmptyState, LoadError, PageHeader, PlusIcon, SegmentedTabs } from "@finwish/ui";
 import { AppShell, useAuth } from "@finwish/account";
+import { AlertsBell } from "./AlertsSheet";
 import { AddItemForm } from "./AddItemForm";
 import { CurrencyViewer, RatesCredit } from "./CurrencyViewer";
 import { ItemCard } from "./ItemCard";
@@ -43,10 +44,22 @@ export function WishlistPage() {
   const purchased = all.filter((item) => item.status === "PURCHASED");
   const shown = tab === "pending" ? pending : purchased;
 
+  /** Lleva a la tarjeta de un deseo: el foco la enmarca y hace que el lector de pantalla la lea. */
+  const showItem = (itemId: string) => {
+    setTab("pending");
+    // Después de dibujar: la hoja se tiene que cerrar primero, porque al hacerlo devuelve el foco a la campana
+    setTimeout(() => {
+      const card = document.getElementById(`deseo-${itemId}`);
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: "center" });
+    }, 50);
+  };
+
   return (
     <AppShell>
       <PageHeader
         wide
+        aside={<AlertsBell onShowItem={showItem} />}
         title="Mis deseos"
         subtitle={isPending ? "Cargando…" : data ? summary(pending, purchased.length) : "No pudimos cargar la lista"}
       >

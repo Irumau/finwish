@@ -79,7 +79,7 @@ async function read(product: Product, store: string) {
     throw new Error("la página no trajo todos los datos");
   }
   if (product.scrapeStatus === "COMPLETED") {
-    await saveRecheck(product, { ...data, price, currency });
+    if (!(await saveRecheck(product, { ...data, price, currency }))) throw new Error(`el precio vino en ${currency} y está guardado en ${product.currency}`);
   } else if ((await saveFirstRead(product.id, data)) !== "COMPLETED") {
     return; // el servidor lo resolvió mientras tanto, o quedó incompleto
   }

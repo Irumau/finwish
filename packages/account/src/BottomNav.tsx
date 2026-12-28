@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Avatar } from "@finwish/ui";
+import { Avatar, CountBadge } from "@finwish/ui";
 import { appHref, useAppName, type AppName } from "./apps";
+import { useUnreadCount } from "./notifications";
 import { useAuth } from "./store";
 
 /**
@@ -66,9 +67,20 @@ const look = (active: boolean) =>
 export function BottomNav() {
   const app = useAppName();
   const { pathname } = useLocation();
+  const unread = useUnreadCount();
   const user = useAuth((s) => s.user);
   // Con foto, "Perfil" la muestra en vez del dibujo
   const face = user?.avatarUrl ? <Avatar url={user.avatarUrl} name={`${user.firstName} ${user.lastName}`} size={24} /> : null;
+  const content = (item: (typeof ITEMS)[number]) => (
+    <>
+      <span className="relative">
+        {item.to === "/perfil" && face ? face : item.icon}
+        {item.app === "wishlist" ? <CountBadge count={unread} className="-right-4 -top-1.5" /> : null}
+      </span>
+      {item.label}
+      {item.app === "wishlist" && unread > 0 ? <span className="sr-only">: {unread === 1 ? "1 aviso nuevo" : `${unread} avisos nuevos`}</span> : null}
+    </>
+  );
   return (
     <nav
       aria-label="Principal"
@@ -77,13 +89,11 @@ export function BottomNav() {
       {ITEMS.map((item) =>
         item.app && item.app !== app ? (
           <a key={item.label} href={appHref(item.app, item.to)} className={look(false)}>
-            {item.icon}
-            {item.label}
+            {content(item)}
           </a>
         ) : (
           <NavLink key={item.label} to={item.to} end={item.to === "/"} className={({ isActive }) => look(isActive || pathname === item.also)}>
-            {item.to === "/perfil" && face ? face : item.icon}
-            {item.label}
+            {content(item)}
           </NavLink>
         ),
       )}

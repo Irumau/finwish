@@ -127,6 +127,11 @@ async function processRecheck(job: Job<UrlScrapeJobData>, product: Product) {
   // Siempre, no solo si cambió: el usuario pudo cambiar el precio que quiere pagar
   await trySendPriceAlerts(product.id);
 
+  if (!plan) {
+    console.warn(`[recheck] ${product.url} sin cambios (vino en ${currency} y está guardado en ${product.currency})`);
+    return { status: "UNCHANGED", reason: "otra moneda" };
+  }
+
   // El precio cambió de verdad: se piden ofertas nuevas (la política del caché decide si se busca).
   if (plan.significantChange) {
     try {

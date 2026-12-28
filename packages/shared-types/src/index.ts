@@ -8,6 +8,7 @@ export * from './queues.types';
 export * from './url';
 export * from './wishlist.views';
 export * from './price-alerts';
+export * from './notifications';
 export * from './stores';
 export * from './amount';
 export * from './daily-allowance';

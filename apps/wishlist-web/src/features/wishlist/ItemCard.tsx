@@ -288,7 +288,11 @@ export function ItemCard({ item, baseCurrency }: { item: WishlistItemView; baseC
   };
 
   return (
-    <li className="flex h-full flex-col gap-2 rounded-card border-pop border-outline bg-surface p-2.5 shadow-pop">
+    <li
+      id={`deseo-${item.id}`}
+      tabIndex={-1}
+      className="flex h-full flex-col gap-2 rounded-card border-pop border-outline bg-surface p-2.5 shadow-pop focus:outline focus:outline-[3px] focus:outline-offset-4 focus:outline-brand-purple"
+    >
       {/* Celular (una columna): foto a la izquierda y datos a la derecha. Desde `sm` (dos o más columnas): foto arriba. */}
       <div className="flex gap-3 sm:flex-col sm:gap-2">
         <ProductImage src={product.imageUrl} className="h-24 w-24 rounded-chip sm:h-28 sm:w-full" />

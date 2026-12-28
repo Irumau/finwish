@@ -1,7 +1,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db, products, productPriceHistory, type Product } from "@finwish/database";
 import { isComplete, type ScrapeData } from "../scrapers/level1-http.scraper";
-import { planPriceUpdate } from "../scrapers/price-update";
+import { planPriceUpdate, sameCurrency } from "../scrapers/price-update";
 
 // Guardado de lo leído en una tienda. Lo comparten el worker y el ayudante de la PC (src/helper), así que acá
 // no se usa Redis: el ayudante solo llega a la base.
@@ -44,12 +44,16 @@ export async function saveFirstRead(
   return status;
 }
 
-/** Precio nuevo de un producto que ya estaba resuelto. Devuelve si cambió lo bastante como para buscar ofertas otra vez. */
+/**
+ * Precio nuevo de un producto que ya estaba resuelto. Devuelve si cambió lo bastante como para buscar ofertas otra vez,
+ * o null si vino en otra moneda: en ese caso el producto queda como estaba.
+ */
 export async function saveRecheck(
   product: Product,
   data: ScrapeData & { price: number; currency: string },
-): Promise<{ significantChange: boolean }> {
+): Promise<{ significantChange: boolean } | null> {
   const { price, currency } = data;
+  if (!sameCurrency(product, currency)) return null;
   const [last] = await db
     .select({ price: productPriceHistory.price, recordedAt: productPriceHistory.recordedAt })
     .from(productPriceHistory)
@@ -60,9 +64,7 @@ export async function saveRecheck(
   const now = new Date();
   const plan = planPriceUpdate({
     oldPrice: product.currentPrice === null ? null : Number(product.currentPrice),
-    oldCurrency: product.currency,
     newPrice: price,
-    newCurrency: currency,
     lastPoint: last ? { price: Number(last.price), recordedAt: last.recordedAt ?? new Date(0) } : null,
     now,
   });

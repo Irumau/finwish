@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { planPriceUpdate } from "./price-update";
+import { planPriceUpdate, sameCurrency } from "./price-update";
 
 const HOUR = 3600_000;
 const now = new Date("2026-12-15T06:30:00Z");
-const base = { oldCurrency: "ARS", newCurrency: "ARS", now };
+const base = { now };
 
 describe("planPriceUpdate", () => {
   it("sin historial: guarda el primer punto", () => {
@@ -31,14 +31,19 @@ describe("planPriceUpdate", () => {
     assert.equal(planPriceUpdate({ ...base, oldPrice: 1000, newPrice: 1050, lastPoint }).significantChange, true);
     assert.equal(planPriceUpdate({ ...base, oldPrice: 1000, newPrice: 960, lastPoint }).significantChange, false);
   });
-  it("cambio de moneda: siempre significativo y se guarda el punto", () => {
-    const lastPoint = { price: 1000, recordedAt: new Date(now.getTime() - 1 * HOUR) };
-    const p = planPriceUpdate({ oldPrice: 1000, oldCurrency: "USD", newPrice: 1000, newCurrency: "ARS", lastPoint, now });
-    assert.equal(p.significantChange, true);
-    assert.equal(p.insertPoint, true);
-  });
   it("sin precio anterior no hay 'cambio significativo'", () => {
-    const p = planPriceUpdate({ ...base, oldPrice: null, oldCurrency: null, newPrice: 500, lastPoint: null });
+    const p = planPriceUpdate({ ...base, oldPrice: null, newPrice: 500, lastPoint: null });
     assert.equal(p.significantChange, false);
+  });
+});
+
+describe("sameCurrency", () => {
+  it("un precio en otra moneda no reemplaza al guardado", () => {
+    assert.equal(sameCurrency({ currentPrice: "25.99", currency: "USD" }, "ARS"), false);
+    assert.equal(sameCurrency({ currentPrice: "25.99", currency: "USD" }, "USD"), true);
+  });
+  it("sin precio guardado, vale cualquier moneda", () => {
+    assert.equal(sameCurrency({ currentPrice: null, currency: "USD" }, "ARS"), true);
+    assert.equal(sameCurrency({ currentPrice: "10.00", currency: null }, "ARS"), true);
   });
 });

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db, priceAlerts, productPriceHistory, products, savedPriceSql, users, wishlistItems } from "@finwish/database";
 import { decidePriceAlert } from "@finwish/shared-types";
 import { redis } from "../config/redis-client";
@@ -6,8 +6,9 @@ import { loadRates, makeConvert } from "../offers/fx";
 import { emailQueue } from "../queues/email.queue";
 
 /**
- * Avisa por correo a quienes tienen el producto en su lista si el precio actual lo amerita (regla: `decidePriceAlert`).
- * Se llama después de guardar un precio nuevo. Devuelve cuántos avisos encoló.
+ * Avisa a quienes tienen el producto en su lista si el precio actual lo amerita (regla: `decidePriceAlert`): siempre en
+ * la bandeja de la app y, si lo quieren y confirmaron su dirección, también por correo.
+ * Se llama después de guardar un precio nuevo. Devuelve cuántos avisos dejó.
  */
 export async function sendPriceAlerts(productId: string): Promise<number> {
   const rows = await db
@@ -21,6 +22,8 @@ export async function sendPriceAlerts(productId: string): Promise<number> {
       currency: products.currency,
       userId: users.id,
       email: users.email,
+      // Nunca se escribe a un correo sin confirmar
+      wantsEmail: sql<boolean>`${users.priceAlertsEmail} and ${users.emailVerifiedAt} is not null`,
       firstName: users.firstName,
       userCurrency: users.currencyCode,
     })
@@ -31,8 +34,6 @@ export async function sendPriceAlerts(productId: string): Promise<number> {
       and(
         eq(wishlistItems.productId, productId),
         eq(wishlistItems.status, "SAVING"),
-        eq(users.priceAlertsEmail, true),
-        isNotNull(users.emailVerifiedAt), // nunca se escribe a un correo sin confirmar
       ),
     );
   if (rows.length === 0) return 0;
@@ -73,9 +74,11 @@ export async function sendPriceAlerts(productId: string): Promise<number> {
 
     const [alert] = await db
       .insert(priceAlerts)
-      .values({ userId: row.userId, wishlistItemId: row.itemId, kind, price, currency, desiredPrice: row.desiredPrice })
+      .values({ userId: row.userId, wishlistItemId: row.itemId, kind, price, currency, desiredPrice: row.desiredPrice, savedPrice: row.savedPrice })
       .returning({ id: priceAlerts.id });
     if (!alert) continue;
+    sent++;
+    if (!row.wantsEmail) continue;
     try {
       await emailQueue.add(
         "price-alert",
@@ -94,7 +97,6 @@ export async function sendPriceAlerts(productId: string): Promise<number> {
         },
         { jobId: `price-alert-${alert.id}` },
       );
-      sent++;
     } catch (error) {
       // No salió: se borra el registro para que el próximo chequeo lo vuelva a intentar
       await db.delete(priceAlerts).where(eq(priceAlerts.id, alert.id));

@@ -15,6 +15,7 @@ import cors from '@fastify/cors';
 import { redis } from "./config/redis";
 import healthRoutes from "./modules/health/health.routes";
 import avatarRoutes from "./modules/avatar/avatar.routes";
+import notificationRoutes from "./modules/notifications/notifications.routes";
 import userRoutes from "./modules/users/users.routes";
 import authRoutes from "./modules/auth/auth.routes";
 import emailAuthRoutes from "./modules/auth/email-auth.routes";
@@ -121,6 +122,7 @@ export function buildApp() {
   app.register(wishlistOffersRoutes, { prefix });
   app.register(wishlistAdoptRoutes, { prefix });
   app.register(priceHistoryRoutes, { prefix });
+  app.register(notificationRoutes, { prefix });
   app.register(productImageRoutes, { prefix });
   app.register(wishlistManualRoutes, { prefix });
   app.register(currencyRoutes, { prefix });

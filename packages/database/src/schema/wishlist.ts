@@ -92,7 +92,8 @@ export const wishlistContributions = pgTable(
 );
 
 /**
- * Avisos de precio ya enviados. Sirve para no repetir el mismo aviso todos los días (ver `decidePriceAlert`).
+ * Avisos de precio: es la bandeja de la app y, además, sirve para no repetir el mismo aviso todos los días (ver
+ * `decidePriceAlert`). El correo sale aparte y solo si la persona lo quiere.
  * `price` está en la moneda del producto; `desired_price` es el que el usuario quería pagar en ese momento, en la suya.
  */
 export const priceAlerts = pgTable(
@@ -109,11 +110,17 @@ export const priceAlerts = pgTable(
     price: numeric('price', { precision: 12, scale: 2 }).notNull(),
     currency: varchar('currency', { length: 3 }).notNull(),
     desiredPrice: numeric('desired_price', { precision: 12, scale: 2 }),
+    // Precio cuando guardó el deseo, para decir cuánto bajó aunque después cambie.
+    savedPrice: numeric('saved_price', { precision: 12, scale: 2 }),
+    // null = todavía no lo vio en la app.
+    readAt: timestamp('read_at', { withTimezone: true }),
+    // Lo borró de la bandeja. La fila se conserva: sin ella, el mismo aviso saldría de nuevo en el próximo chequeo.
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('idx_price_alerts_item_created').on(t.wishlistItemId, t.createdAt.desc()),
-    index('idx_price_alerts_user').on(t.userId),
+    index('idx_price_alerts_user_created').on(t.userId, t.createdAt.desc()),
   ],
 );
 
