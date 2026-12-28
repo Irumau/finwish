@@ -23,6 +23,9 @@ export const users = pgTable(
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     // Avisos de baja de precio por correo. Se apagan desde el perfil.
     priceAlertsEmail: boolean('price_alerts_email').notNull().default(true),
+    // Foto de perfil en Cloudinary (null = sin foto). El id es al azar y sirve para borrarla; no sale de la API.
+    avatarUrl: varchar('avatar_url', { length: 500 }),
+    avatarPublicId: varchar('avatar_public_id', { length: 120 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
   },

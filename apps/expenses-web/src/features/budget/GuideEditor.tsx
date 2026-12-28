@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { groupOf, type BudgetSettings, type SpendingGroup } from "@finwish/shared-types";
 import { errorMessage } from "@finwish/api-client";
-import { ErrorText, FormActions, Sheet } from "@finwish/ui";
+import { ErrorText, FormActions, Sheet, Slider } from "@finwish/ui";
 import { CategoryIcon, categoryLabel, PRESETS } from "../records/categories";
 import { useUsedCategories } from "../records/hooks";
 import { useUpdateBudgetSettings } from "./hooks";
@@ -108,16 +108,14 @@ function PercentSlider({
         {label} <span className="font-display text-xl font-extrabold tabular-nums">{value} %</span>
       </label>
       {/* La escala es siempre 0–100, para que las dos barras se comparen; pasarse del máximo no tiene efecto */}
-      <input
+      <Slider
         id={id}
-        type="range"
         min={0}
         max={100}
         step={STEP}
         value={value}
         aria-valuetext={`${value} %`}
-        onChange={(e) => onChange(Math.min(max, Number(e.target.value)))}
-        className="h-11 w-full cursor-pointer accent-brand-purple"
+        onValue={(next) => onChange(Math.min(max, next))}
       />
     </div>
   );

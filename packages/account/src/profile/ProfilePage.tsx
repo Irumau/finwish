@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { Button, Notice, PageHeader, PencilIcon, Sheet, ThemeChoice } from "@finwish/ui";
+import { Avatar, Button, Notice, PageHeader, PencilIcon, Sheet, ThemeChoice } from "@finwish/ui";
 import { AppShell } from "../AppShell";
 import { COUNTRY_NAMES } from "../countries";
 import { logout } from "../session";
 import { useAuth } from "../store";
+import { AvatarForm } from "./AvatarForm";
 import { CreatePasswordForm } from "./CreatePasswordForm";
 import { EmailForm } from "./EmailForm";
 import { NameForm } from "./NameForm";
@@ -12,7 +13,7 @@ import { PasswordForm } from "./PasswordForm";
 import { PriceAlertsToggle } from "./PriceAlertsToggle";
 import { RegionForm } from "./RegionForm";
 
-type SheetName = "name" | "region" | "email" | "password" | "create-password";
+type SheetName = "avatar" | "name" | "region" | "email" | "password" | "create-password";
 
 export function ProfilePage() {
   const user = useAuth((s) => s.user);
@@ -45,6 +46,7 @@ export function ProfilePage() {
   };
 
   const sheets: Record<SheetName, { title: string; body: ReactNode }> = {
+    avatar: { title: "Foto de perfil", body: <AvatarForm onDone={done} /> },
     name: { title: "Cambiar nombre", body: <NameForm onDone={done} /> },
     region: { title: "País y moneda", body: <RegionForm onDone={done} /> },
     email: { title: "Cambiar correo", body: <EmailForm onDone={done} /> },
@@ -54,7 +56,23 @@ export function ProfilePage() {
 
   return (
     <AppShell>
-      <PageHeader title="Perfil" subtitle={`${user.firstName} ${user.lastName}`} />
+      <PageHeader
+        title="Perfil"
+        subtitle={`${user.firstName} ${user.lastName}`}
+        aside={
+          <button
+            type="button"
+            aria-label={user.avatarUrl ? "Cambiar foto de perfil" : "Poner una foto de perfil"}
+            onClick={() => open("avatar")}
+            className="relative block rounded-full outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <Avatar url={user.avatarUrl} name={`${user.firstName} ${user.lastName}`} size={80} className="border-pop border-outline" />
+            <span className="absolute -bottom-1 -right-1 inline-flex h-8 w-8 items-center justify-center rounded-full border-pop border-outline bg-surface text-brand-link">
+              <PencilIcon size={16} />
+            </span>
+          </button>
+        }
+      />
 
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-5">
         {welcome && !saved ? (

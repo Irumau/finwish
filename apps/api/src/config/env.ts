@@ -29,6 +29,11 @@ const schema = z.object({
     .string()
     .default('')
     .transform((v) => v.trim()),
+  // Fotos de perfil: cloudinary://<clave>:<secreto>@<nube>. Vacío = no se pueden subir.
+  CLOUDINARY_URL: z
+    .string()
+    .default('')
+    .transform((v) => v.trim()),
   // Carpeta con las webs ya compiladas, para servirlas desde la misma dirección que la API (deploy/). Vacío = solo API.
   WEB_DIST: z.string().default(''),
   // Encabezado donde el proxy de la nube pone la IP real de cada persona. Sin él, el límite de pedidos las contaría a

@@ -37,6 +37,11 @@ export const PlusIcon = (p: IconProps) => (
     <path d="M12 5v14M5 12h14" />
   </StrokeIcon>
 );
+export const MinusIcon = (p: IconProps) => (
+  <StrokeIcon {...p}>
+    <path d="M5 12h14" />
+  </StrokeIcon>
+);
 export const ChevronRightIcon = (p: IconProps) => (
   <StrokeIcon {...p}>
     <path d="M9 6l6 6-6 6" />

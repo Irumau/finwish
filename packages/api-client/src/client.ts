@@ -80,6 +80,8 @@ function periodQuery(query: Record<string, string | number | undefined>): string
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  /** Un archivo, en vez de JSON. */
+  file?: Blob;
   /** false en login/registro: un 401 ahí significa "credenciales inválidas", no "token vencido". */
   auth?: boolean;
 };
@@ -90,12 +92,13 @@ export function createApiClient(options: ApiClientOptions) {
   async function send(path: string, init: RequestOptions, token: string | null): Promise<Response> {
     const headers: Record<string, string> = {};
     if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    if (init.file) headers["Content-Type"] = init.file.type;
     if (token) headers.Authorization = `Bearer ${token}`;
     try {
       return await fetch(`${baseUrl}${path}`, {
         method: init.method ?? "GET",
         headers,
-        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        body: init.file ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
         // Necesario para que el navegador envíe/reciba la cookie HttpOnly del refresh token.
         credentials: "include",
       });
@@ -214,6 +217,9 @@ export function createApiClient(options: ApiClientOptions) {
       /** Cambia nombre, país o moneda del usuario autenticado. */
       update: (input: UpdateProfileInput) =>
         request("/users/me", updateUserResponseSchema, { method: "PATCH", body: input }),
+      /** Pone o cambia la foto de perfil (JPEG ya recortado). */
+      setAvatar: (file: Blob) => request("/users/me/avatar", updateUserResponseSchema, { method: "PUT", file }),
+      removeAvatar: () => request("/users/me/avatar", updateUserResponseSchema, { method: "DELETE" }),
       /** Cambia la contraseña (pide la actual). El servidor cierra todas las sesiones. */
       changePassword: (input: ChangePasswordInput) => requestVoid("/users/me/password", { method: "PUT", body: input }),
       /** Cuentas de Google sin contraseña: manda un código a su correo para crear la primera. */

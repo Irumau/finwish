@@ -14,6 +14,7 @@ import cors from '@fastify/cors';
 
 import { redis } from "./config/redis";
 import healthRoutes from "./modules/health/health.routes";
+import avatarRoutes from "./modules/avatar/avatar.routes";
 import userRoutes from "./modules/users/users.routes";
 import authRoutes from "./modules/auth/auth.routes";
 import emailAuthRoutes from "./modules/auth/email-auth.routes";
@@ -108,6 +109,7 @@ export function buildApp() {
   // quedan bajo ese prefijo: GET /api/v1/health, GET /api/v1/health/ready, etc.
   app.register(healthRoutes, { prefix });
   app.register(userRoutes, { prefix });
+  app.register(avatarRoutes, { prefix });
   app.register(authRoutes, { prefix });
   app.register(emailAuthRoutes, { prefix });
   app.register(googleAuthRoutes, { prefix });

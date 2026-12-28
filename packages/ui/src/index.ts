@@ -1,5 +1,6 @@
 export * from './theme';
 export * from './components/AuthShell';
+export * from './components/Avatar';
 export * from './components/Button';
 export * from './components/Chip';
 export * from './components/CodeInput';
@@ -14,6 +15,7 @@ export * from './components/ResendCodeButton';
 export * from './components/Segmented';
 export * from './components/SegmentedProgress';
 export * from './components/Sheet';
+export * from './components/Slider';
 export * from './components/ThemeChoice';
 export * from './components/feedback';
 export * from './components/fields';

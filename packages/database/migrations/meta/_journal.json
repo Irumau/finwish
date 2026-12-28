@@ -85,6 +85,13 @@
       "when": 1798092069916,
       "tag": "0011_material_banshee",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798474705451,
+      "tag": "0012_hard_susan_delgado",
+      "breakpoints": true
     }
   ]
 }

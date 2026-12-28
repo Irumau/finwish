@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { Avatar } from "@finwish/ui";
 import { appHref, useAppName, type AppName } from "./apps";
+import { useAuth } from "./store";
 
 /**
  * Navegación inferior, la misma en las dos apps (mobile first; en pantallas anchas es una barra flotante centrada).
@@ -64,6 +66,9 @@ const look = (active: boolean) =>
 export function BottomNav() {
   const app = useAppName();
   const { pathname } = useLocation();
+  const user = useAuth((s) => s.user);
+  // Con foto, "Perfil" la muestra en vez del dibujo
+  const face = user?.avatarUrl ? <Avatar url={user.avatarUrl} name={`${user.firstName} ${user.lastName}`} size={24} /> : null;
   return (
     <nav
       aria-label="Principal"
@@ -77,7 +82,7 @@ export function BottomNav() {
           </a>
         ) : (
           <NavLink key={item.label} to={item.to} end={item.to === "/"} className={({ isActive }) => look(isActive || pathname === item.also)}>
-            {item.icon}
+            {item.to === "/perfil" && face ? face : item.icon}
             {item.label}
           </NavLink>
         ),
