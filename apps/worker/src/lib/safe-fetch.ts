@@ -175,6 +175,8 @@ export type FetchHtmlOptions = {
   /** Por defecto 4 MB: las páginas de Amazon pasan los 2 MB. Más no, por la memoria del servidor gratis. */
   maxBytes?: number;
   maxRedirects?: number;
+  /** Preferencia que se le manda a la tienda (la moneda de Amazon). Se decide por dirección, también al redirigir. */
+  cookieFor?: (url: URL) => { name: string; value: string } | null;
 };
 
 export async function fetchHtml(
@@ -194,6 +196,7 @@ export async function fetchHtml(
   for (let hop = 0; hop <= maxRedirects; hop++) {
     assertAllowedUrl(current, allowPrivateHosts);
 
+    const cookie = options.cookieFor?.(current);
     let response;
     try {
       response = await axios.get<string>(current.toString(), {
@@ -211,6 +214,7 @@ export async function fetchHtml(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
           Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
           "Accept-Language": "es-AR,es;q=0.9,en;q=0.8",
+          ...(cookie && { Cookie: `${cookie.name}=${cookie.value}` }),
         },
       });
     } catch (error) {

@@ -4,23 +4,23 @@
  * es mejor descartar una oferta que mostrar un precio o una moneda equivocados.
  */
 
-/** Símbolo/código -> moneda. Se prueban en orden: los específicos antes que el "$" suelto. */
+/** Símbolo/código -> moneda. El código puede venir pegado al número ("ARS42,343.48", así lo escribe Amazon). Se prueban en orden: los específicos antes que el "$" suelto. */
 const CURRENCY_MARKERS: Array<[RegExp, string]> = [
-  [/US\$|\bUSD\b/i, "USD"],
-  [/R\$|\bBRL\b/i, "BRL"],
-  [/MX\$|\bMXN\b/i, "MXN"],
-  [/AR\$|\bARS\b/i, "ARS"],
-  [/COL\$|\bCOP\b/i, "COP"],
-  [/\bCLP\b/i, "CLP"],
-  [/\$U\b|\bUYU\b/i, "UYU"],
-  [/\bS\/|\bPEN\b/i, "PEN"],
-  [/€|\bEUR\b/i, "EUR"],
-  [/£|\bGBP\b/i, "GBP"],
+  [/US\$|(?<![A-Z])USD(?![A-Z])/i, "USD"],
+  [/R\$|(?<![A-Z])BRL(?![A-Z])/i, "BRL"],
+  [/MX\$|(?<![A-Z])MXN(?![A-Z])/i, "MXN"],
+  [/AR\$|(?<![A-Z])ARS(?![A-Z])/i, "ARS"],
+  [/COL\$|(?<![A-Z])COP(?![A-Z])/i, "COP"],
+  [/(?<![A-Z])CLP(?![A-Z])/i, "CLP"],
+  [/\$U\b|(?<![A-Z])UYU(?![A-Z])/i, "UYU"],
+  [/\bS\/|(?<![A-Z])PEN(?![A-Z])/i, "PEN"],
+  [/€|(?<![A-Z])EUR(?![A-Z])/i, "EUR"],
+  [/£|(?<![A-Z])GBP(?![A-Z])/i, "GBP"],
 ];
 
 function detectCurrency(text: string, fallbackCurrency: string): string | null {
   for (const [pattern, code] of CURRENCY_MARKERS) if (pattern.test(text)) return code;
-  const generic = text.match(/\b([A-Z]{3})\b/); // otro código ISO escrito, p. ej. "CAD 25.00"
+  const generic = text.match(/(?<![A-Za-z])([A-Z]{3})(?![A-Za-z])/); // otro código ISO escrito, p. ej. "CAD 25.00"
   if (generic?.[1]) return generic[1];
   // "$" a secas es ambiguo (USD, ARS, COP, ...): se usa la moneda local del mercado consultado
   if (text.includes("$")) return fallbackCurrency;

@@ -1,3 +1,4 @@
+import { amazonCurrencyCookie } from "./amazon-currency";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isGenericPageTitle, parseProductPage } from "./site-extractors";
@@ -39,6 +40,29 @@ describe("parseProductPage: Amazon", () => {
     assert.deepEqual([mx.price, mx.currency], [1299, "MXN"]);
     const es = parseProductPage(amazonPage('<span class="a-price"><span class="a-offscreen">1.299,00 €</span></span>'), "https://www.amazon.es/dp/B0CHHSFMRL");
     assert.deepEqual([es.price, es.currency], [1299, "EUR"]);
+  });
+  it("lee el número visible cuando el texto oculto viene vacío (caso real), sin tomar el precio por unidad", () => {
+    const visible = (n: string, f: string) => `<span aria-hidden="true"><span class="a-price-symbol">US$</span><span class="a-price-whole">${n}<span class="a-price-decimal">.</span></span><span class="a-price-fraction">${f}</span></span>`;
+    const html = amazonPage(`<span class="a-price"><span class="a-offscreen"> </span>${visible("38", "99")}</span>
+      <span class="a-price"><span class="a-offscreen">US$6.50</span></span>`);
+    const d = parseProductPage(html, "https://www.amazon.com/dp/B08TQB3CDZ");
+    assert.deepEqual([d.price, d.currency], [38.99, "USD"]);
+  });
+  it("no toma un precio convertido a la moneda de quien mira (caso real desde Argentina)", () => {
+    const html = amazonPage(`<span class="a-price"><span class="a-offscreen">ARS42,343.48</span></span>
+      <input type="hidden" id="twister-plus-price-data-price" value="42343.48"><input type="hidden" id="twister-plus-price-data-price-unit" value="ARS">`);
+    const d = parseProductPage(html, "https://www.amazon.com/dp/B0FMKQKK1D");
+    assert.deepEqual([d.price, d.currency], [undefined, undefined]);
+  });
+  it("le pide a cada Amazon su propia moneda, y a nadie más", () => {
+    const cookie = (url: string) => amazonCurrencyCookie(new URL(url))?.value;
+    assert.deepEqual(["https://www.amazon.com/dp/B0", "https://amazon.com.mx/dp/B0", "https://www.amazon.es/dp/B0"].map(cookie), ["USD", "MXN", "EUR"]);
+    assert.deepEqual(["https://amazon.com.malo.com/", "https://tienda.com/", "https://noamazon.com/"].map(cookie), [undefined, undefined, undefined]);
+  });
+  it("sin precio a la vista, usa el del formulario de compra", () => {
+    const html = amazonPage('<input type="hidden" id="twister-plus-price-data-price" value="38.99"><input type="hidden" id="twister-plus-price-data-price-unit" value="US$">');
+    const d = parseProductPage(html, "https://www.amazon.com/dp/B08TQB3CDZ");
+    assert.deepEqual([d.price, d.currency], [38.99, "USD"]);
   });
   it("si no hay precio visible (agotado, captcha) no inventa uno", () => {
     const d = parseProductPage(amazonPage(""), "https://www.amazon.com/dp/B0CHHSFMRL");

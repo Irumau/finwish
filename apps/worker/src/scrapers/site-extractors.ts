@@ -1,3 +1,4 @@
+import { amazonCurrency } from "./amazon-currency";
 import * as cheerio from "cheerio";
 import { parsePriceText } from "../providers/price-text";
 import { isGenericPageTitle, parseProductHtml, type ScrapeData } from "./level1-http.scraper";
@@ -20,44 +21,65 @@ const clean = (value: string | undefined, max: number) => {
 // son los de las páginas de producto conocidas, y Amazon los cambia de vez en cuando: si dejan
 // de funcionar, `pnpm --filter @finwish/worker scrape:debug <url> --save` permite ver la página real.
 
-const AMAZON_CURRENCY_BY_DOMAIN: Record<string, string> = {
-  "amazon.com": "USD",
-  "amazon.com.mx": "MXN",
-  "amazon.com.br": "BRL",
-  "amazon.es": "EUR",
-  "amazon.de": "EUR",
-  "amazon.fr": "EUR",
-  "amazon.it": "EUR",
-  "amazon.nl": "EUR",
-  "amazon.co.uk": "GBP",
-  "amazon.ca": "CAD",
-};
-
 /** El precio ACTUAL, no el tachado de lista (que va dentro de `.a-text-price`). */
 const AMAZON_PRICE_SELECTORS = [
-  "#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen",
-  "#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen",
-  "#apex_desktop .a-price:not(.a-text-price) .a-offscreen",
+  "#corePrice_feature_div .a-price:not(.a-text-price)",
+  "#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price)",
+  "#apex_desktop .a-price:not(.a-text-price)",
   "#priceblock_dealprice",
   "#priceblock_ourprice",
   // Solo las columnas del producto: en toda la página hay precios de otros productos (sugeridos, patrocinados)
-  "#rightCol .a-price:not(.a-text-price) .a-offscreen",
-  "#centerCol .a-price:not(.a-text-price) .a-offscreen",
+  "#rightCol .a-price:not(.a-text-price)",
+  "#centerCol .a-price:not(.a-text-price)",
 ];
 
+/** Lo que dice un precio de Amazon. A veces el texto para lectores de pantalla viene vacío y el número está solo en la parte visible. */
+function amazonPriceText($: CheerioRoot, selector: string): string {
+  const element = $(selector).first();
+  const hidden = element.find(".a-offscreen").first().text().trim();
+  // `.text()` del elemento entero sirve para los selectores viejos, que apuntan directo al número
+  return hidden || element.find('[aria-hidden="true"]').first().text().trim() || element.text().trim();
+}
+
+/**
+ * Por qué una página de Amazon no trae precio, con sus propias palabras. Solo para el diagnóstico: puede estar en
+ * otra moneda, agotado o sin envío al país desde el que se mira.
+ */
+export function explainAmazon(html: string): Record<string, string | number> {
+  const $ = cheerio.load(html);
+  $("script, style").remove();
+  const text = (selector: string) => clean($(selector).first().text(), 160) ?? "(no está)";
+  return {
+    "se envía a": text("#glow-ingress-line2"),
+    disponibilidad: text("#availability"),
+    entrega: text("#deliveryBlockMessage"),
+    agotado: text("#outOfStock"),
+    "otras opciones de compra": text("#buybox-see-all-buying-choices"),
+    "precios en las columnas del producto": $("#rightCol .a-price, #centerCol .a-price").length,
+    "precio que se ve": amazonPriceText($, AMAZON_PRICE_SELECTORS.join(", ")) || "(no está)",
+    "precio en el formulario": `${$("#twister-plus-price-data-price-unit").attr("value") ?? ""} ${$("#twister-plus-price-data-price").attr("value") ?? "(no está)"}`.trim(),
+  };
+}
+
+/** Un precio en otra moneda que la de la tienda no se toma: el mismo producto pasaría de dólares a pesos según quién lo lea. */
 export function extractAmazon($: CheerioRoot, pageUrl: string): Extracted {
-  const host = new URL(pageUrl).hostname.replace(/^www\./, "");
-  const fallbackCurrency = AMAZON_CURRENCY_BY_DOMAIN[host];
+  const storeCurrency = amazonCurrency(new URL(pageUrl).hostname);
 
   let price: number | undefined;
   let currency: string | undefined;
-  if (fallbackCurrency) {
+  if (storeCurrency) {
     for (const selector of AMAZON_PRICE_SELECTORS) {
-      const parsed = parsePriceText($(selector).first().text(), fallbackCurrency);
-      if (parsed) {
+      const parsed = parsePriceText(amazonPriceText($, selector), storeCurrency);
+      if (parsed?.currency === storeCurrency) {
         ({ price, currency } = parsed);
         break;
       }
+    }
+    if (price === undefined) {
+      // Último recurso: el dato oculto con el que Amazon arma la compra de la opción elegida
+      const unit = $("#twister-plus-price-data-price-unit").attr("value") ?? "";
+      const parsed = parsePriceText(`${unit}${$("#twister-plus-price-data-price").attr("value") ?? ""}`, storeCurrency);
+      if (parsed?.currency === storeCurrency) ({ price, currency } = parsed);
     }
   }
 

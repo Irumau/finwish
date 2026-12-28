@@ -2,6 +2,7 @@ import { chromium, type Browser, type BrowserContext } from "playwright";
 import { FetchError, assertPublicUrl } from "../lib/safe-fetch";
 import { Semaphore } from "../lib/semaphore";
 import { withTimeLimit } from "../lib/time-limit";
+import { amazonCurrencyCookie } from "./amazon-currency";
 import { looksBlocked } from "./blocked-page";
 import type { ScrapeData } from "./level1-http.scraper";
 import type { Level2Scraper } from "./level2";
@@ -116,6 +117,9 @@ export class PlaywrightScraper implements Level2Scraper {
         if (!(await this.allowRequest(request.url()))) return route.abort("blockedbyclient");
         return route.continue();
       });
+
+      const cookie = amazonCurrencyCookie(new URL(url));
+      if (cookie) await context.addCookies([{ ...cookie, url: new URL("/", url).toString() }]);
 
       const page = await context.newPage();
       const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: this.options.navTimeoutMs ?? 25_000 });

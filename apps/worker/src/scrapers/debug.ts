@@ -13,9 +13,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { normalizeProductUrl } from "@finwish/shared-types";
 import { env } from "../config/env";
-import { fetchHtml } from "../lib/safe-fetch";
 import { looksBlocked } from "./blocked-page";
-import { parseProductPage } from "./site-extractors";
+import { fetchStorePage } from "./level1";
+import { explainAmazon, parseProductPage } from "./site-extractors";
 import { PlaywrightScraper } from "./level2-playwright.scraper";
 import { ScraperApiScraper } from "./level2-scraperapi.scraper";
 import { BrightDataUnlockerScraper } from "./level2-unlocker.scraper";
@@ -45,6 +45,9 @@ function report(label: string, html: string, finalUrl: string, status: number | 
   console.log(`estado HTTP: ${status ?? "?"} | tamaño: ${html.length} bytes | URL final: ${finalUrl}`);
   console.log(`¿parece bloqueo?: ${looksBlocked(html, status ?? undefined, text, finalUrl) ? "SÍ" : "no"}`);
   console.log("datos:", JSON.stringify(data, null, 2));
+  if (data.price === undefined && /(^|\.)amazon\./i.test(new URL(finalUrl).hostname)) {
+    console.log("sin precio. Lo que dice Amazon:", JSON.stringify(explainAmazon(html), null, 2));
+  }
 }
 
 function save(label: string, html: string, text?: string) {
@@ -69,7 +72,7 @@ async function main() {
   const allowPrivate = env.SCRAPER_ALLOW_PRIVATE_HOSTS;
 
   try {
-    const { html, finalUrl } = await fetchHtml(url, { allowPrivateHosts: allowPrivate });
+    const { html, finalUrl } = await fetchStorePage(url, { allowPrivateHosts: allowPrivate });
     report("Nivel 1 (HTTP)", html, finalUrl, 200);
     save("n1", html);
   } catch (e) {

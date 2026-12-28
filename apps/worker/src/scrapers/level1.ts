@@ -1,5 +1,6 @@
 import { FetchError, fetchHtml, type FetchHtmlOptions } from "../lib/safe-fetch";
 import { withTimeLimit } from "../lib/time-limit";
+import { amazonCurrencyCookie } from "./amazon-currency";
 import { isChallengeUrl, looksBlocked } from "./blocked-page";
 import type { ScrapeData } from "./level1-http.scraper";
 import { parseProductPage } from "./site-extractors";
@@ -16,8 +17,11 @@ export function readLevel1(html: string, finalUrl: string): ScrapeData {
   return data;
 }
 
+/** Descarga la página pidiendo los precios en la moneda propia de la tienda. */
+export const fetchStorePage = (url: string, options: FetchHtmlOptions) => fetchHtml(url, { ...options, cookieFor: amazonCurrencyCookie });
+
 /** Nivel 1: pedido HTTP simple, gratis y rápido. */
 export async function scrapeLevel1(url: string, options: FetchHtmlOptions): Promise<ScrapeData> {
-  const { html, finalUrl } = await fetchHtml(url, options);
+  const { html, finalUrl } = await fetchStorePage(url, options);
   return readLevel1(html, finalUrl);
 }
